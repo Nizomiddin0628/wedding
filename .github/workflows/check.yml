@@ -1,0 +1,24 @@
+name: Tekshirish
+
+# Server GitHub'dagi o‘zgarishlarni o‘zi oladi (deploy/update.sh, har 2 daqiqada),
+# shuning uchun bu yerda faqat testlar ishlaydi.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Skriptlarni tekshirish
+        run: bash -n deploy/setup.sh && bash -n deploy/update.sh

@@ -1,0 +1,17 @@
+services:
+  taklifnoma:
+    build: .
+    container_name: taklifnoma
+    restart: unless-stopped
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:-}
+      SITE_URL: ${SITE_URL:-}
+    ports:
+      # .env da APP_BIND=127.0.0.1 qilsangiz, sayt faqat nginx orqali ochiladi
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000"
+    volumes:
+      # Javoblar va tilaklar shu yerda saqlanadi (qayta deploy qilganda o‘chmaydi)
+      - taklifnoma-data:/app/data
+
+volumes:
+  taklifnoma-data:
