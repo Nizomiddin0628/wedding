@@ -3,11 +3,20 @@
 Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin rang), uchib yurgan kapalaklar bilan bezatilgan.
 
 **Saytda nimalar bor:**
+- **Ochilish ekrani**: mehmon muhrni surib taklifnomani ochadi, shu zahoti musiqa chalina boshlaydi va sahifa sekin o‘zi aylanadi
 - Kelin-kuyov rasmlari, to‘yxona, vaqt va manzil, "Xaritada ochish" tugmasi
+- **Sana**: katta sana, orqaga sanoq (kun, soat, daqiqa, soniya), kalendar va "Kalendarga qo‘shish" tugmasi
+- **Fotoalbom**: aylanadigan rasmlar karuseli
 - **"Albatta boraman!"** tugmasi: mehmon tasdiqlaydi, nechta mehmon tasdiqlagani ko‘rinib turadi
-- **Tilaklar**: mehmonlar ism va tilak qoldiradi, tilaklar hammaga ko‘rinadi
-- **Musiqa**: Maher Zain — *For the Rest of My Life*, sahifa ichidagi YouTube pleyerida chalinadi
+- **Tilaklar**: mehmonlar ism va tilak qoldiradi, tilaklar karuselda va ro‘yxatda ko‘rinadi
+- **Ulashish** tugmasi va taklifnoma necha marta ko‘rilgani
+- **Boshqaruv sahifasi** (`/admin`): MP3 yuklash, javoblar, ko‘rishlar soni, tilaklarni o‘chirish
 - Telegram va boshqa ilovalarda havola rasm va sarlavha bilan chiqadi (Open Graph)
+
+## Sana va musiqa
+
+- **To‘y sanasi**: `public/js/config.js` faylidagi `sana: ''` qatoriga yozing, masalan `sana: '2026-12-26'`. Sana yozilmaguncha sanoq va kalendar ko‘rinmaydi.
+- **Musiqa**: `http://185.196.215.179:3000/admin` sahifasini oching, admin kalitini kiriting va MP3 faylni tanlang. Fayl faqat serverda saqlanadi, GitHub'ga chiqmaydi. MP3 yuklanmaguncha "Musiqa" tugmasi YouTube pleyerini ochadi.
 
 Texnologiya: Node.js + Express. Ma'lumotlar `data/db.json` faylida saqlanadi, Docker'da esa alohida volume'da turadi.
 
@@ -72,7 +81,8 @@ curl -X DELETE -H "x-admin-key: KALIT" http://185.196.215.179/api/tilaklar/ID
 - Ismlar, to‘yxona, vaqt, manzil va taklif matni: `public/index.html`
 - Rasmlar: `public/images/` (`juftlik.jpg` — bosh rasm, `kuyov.jpg`, `kelin.jpg`)
 - Ranglar va shriftlar: `public/css/style.css`
-- Qo‘shiq: `public/js/app.js` faylidagi `VIDEO_ID`
+- Sana, vaqt va YouTube video: `public/js/config.js`
+- Qo‘shiq (MP3): `/admin` sahifasi orqali
 
 O‘zgartirib, push qilsangiz, sayt serverda o‘zi yangilanadi.
 
@@ -80,4 +90,5 @@ O‘zgartirib, push qilsangiz, sayt serverda o‘zi yangilanadi.
 
 ```bash
 docker cp taklifnoma:/app/data/db.json ./db-zaxira.json
+docker cp taklifnoma:/app/data/musiqa.mp3 ./musiqa-zaxira.mp3
 ```

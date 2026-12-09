@@ -39,7 +39,7 @@ const json = async (method, p, body, headers = {}) => {
   assert.ok(!html.includes('{{ORIGIN}}'), 'ORIGIN almashtirildi');
   assert.ok(page.headers.get('content-security-policy'), 'CSP bor');
 
-  for (const f of ['/css/style.css', '/js/app.js', '/images/juftlik.jpg', '/favicon.svg']) {
+  for (const f of ['/css/style.css', '/js/app.js', '/js/config.js', '/js/admin.js', '/images/juftlik.jpg', '/images/album-1.jpg', '/favicon.svg', '/admin']) {
     assert.strictEqual((await fetch(BASE + f)).status, 200, f);
   }
 
@@ -70,6 +70,28 @@ const json = async (method, p, body, headers = {}) => {
   const id = r.data.tilaklar[0].id;
   r = await json('DELETE', `/api/tilaklar/${id}`, null, { 'x-admin-key': 'test-kalit' });
   assert.strictEqual(r.status, 200);
+
+  // Ko‘rishlar soni
+  r = await json('POST', '/api/view', { guest: g1 });
+  assert.strictEqual(r.data.views, 1);
+  r = await json('POST', '/api/view', { guest: g1 });
+  assert.strictEqual(r.data.views, 1, 'bitta mehmon bir marta sanaladi');
+
+  // Musiqa
+  assert.strictEqual((await fetch(BASE + '/musiqa.mp3')).status, 404, 'musiqa hali yo‘q');
+  const up = (body, key) => fetch(BASE + '/api/admin/musiqa', { method: 'PUT', headers: { 'x-admin-key': key, 'Content-Type': 'audio/mpeg' }, body });
+  assert.strictEqual((await up(Buffer.from('ID3 test'), 'xato')).status, 401);
+  assert.strictEqual((await up(Buffer.from('<html>'), 'test-kalit')).status, 400, 'MP3 bo‘lmagan fayl rad etiladi');
+  const fake = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(2048, 7)]);
+  assert.strictEqual((await up(fake, 'test-kalit')).status, 200);
+  const m = await fetch(BASE + '/musiqa.mp3', { headers: { Range: 'bytes=0-9' } });
+  assert.strictEqual(m.status, 206, 'qisman yuklash ishlaydi (iPhone uchun)');
+  assert.strictEqual(m.headers.get('content-type'), 'audio/mpeg');
+  r = await json('GET', '/api/admin', null, { 'x-admin-key': 'test-kalit' });
+  assert.strictEqual(r.data.music.size, fake.length); assert.strictEqual(r.data.views, 1);
+  r = await json('DELETE', '/api/admin/musiqa', null, { 'x-admin-key': 'test-kalit' });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual((await fetch(BASE + '/musiqa.mp3')).status, 404);
 
   await wait(150);
   const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'db.json'), 'utf8'));

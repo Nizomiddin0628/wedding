@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Taklifnoma — boshqaruv</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--gold:#d9b54a;--gold2:#f3dc8c;--ink:#f4eedd;--mute:#aab2cc;--line:rgba(217,181,74,.35)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(165deg,#18295a,#0a1430 45%,#050a1a) fixed;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+h1{font:600 26px/1.2 Georgia,serif;color:var(--gold2);margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 24px}
+.card{border:1px solid var(--line);border-radius:18px;background:#ffffff0a;padding:18px;margin:0 0 16px}
+.card h2{font-size:17px;margin:0 0 12px;color:var(--gold2)}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
+input[type=password],input[type=text]{width:100%;font:16px system-ui;color:var(--ink);background:#ffffff10;border:1.5px solid #d9b54a55;border-radius:12px;padding:12px 14px;min-height:48px}
+button,.file{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border:0;border-radius:12px;background:linear-gradient(180deg,#e2c25a,#b8922e);color:#1a1430;font:600 15px system-ui;cursor:pointer}
+button.ghost{background:none;border:1.5px solid var(--gold);color:var(--gold2)}
+button.danger{background:none;border:1.5px solid #e5484d88;color:#ff9a9a;min-height:38px;padding:6px 12px;font-size:14px}
+button:disabled{opacity:.6;cursor:progress}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.stat b{display:block;font:600 30px system-ui;color:#fff}
+.stat span{color:var(--mute);font-size:14px}
+.msg{min-height:1.5em;margin:10px 0 0;color:var(--gold2)}
+.bar{height:8px;border-radius:99px;background:#ffffff14;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+li{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
+li p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+li .n{font-weight:600}
+li .d{color:var(--mute);font-size:13px}
+audio{width:100%;margin-top:10px}
+[hidden]{display:none!important}
+a{color:var(--gold2)}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Taklifnoma boshqaruvi</h1>
+  <p class="sub">Musiqa yuklash, javoblar va tilaklarni ko‘rish. <a href="/">Saytga qaytish</a></p>
+
+  <section class="card" id="login">
+    <h2>Kirish</h2>
+    <form id="lf">
+      <label for="key">Admin kaliti (serverdagi .env faylidagi ADMIN_KEY)</label>
+      <input id="key" type="password" autocomplete="current-password" required>
+      <div class="row"><button type="submit">Kirish</button></div>
+      <p class="msg" id="lmsg" role="status"></p>
+    </form>
+  </section>
+
+  <div id="panel" hidden>
+    <section class="card">
+      <div class="stats">
+        <div class="stat"><b id="sr">0</b><span>“Albatta boraman”</span></div>
+        <div class="stat"><b id="sv">0</b><span>marta ko‘rilgan</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Musiqa (MP3)</h2>
+      <p id="mstate" class="sub" style="margin:0"></p>
+      <audio id="mplay" controls preload="none" hidden></audio>
+      <div class="row">
+        <label class="file" for="mfile" style="margin:0">MP3 faylni tanlash</label>
+        <input id="mfile" type="file" accept="audio/mpeg,.mp3" hidden>
+        <button class="ghost" id="mdel" type="button" hidden>Musiqani o‘chirish</button>
+      </div>
+      <div class="bar" id="mbar" hidden><i id="mprog"></i></div>
+      <p class="msg" id="mmsg" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Tilaklar</h2>
+      <ul id="wl"></ul>
+      <p class="sub" id="wempty" style="margin:0" hidden>Hali tilaklar yo‘q.</p>
+    </section>
+
+    <div class="row"><button class="ghost" id="out" type="button">Chiqish</button></div>
+  </div>
+</main>
+<script src="/js/admin.js"></script>
+</body>
+</html>
