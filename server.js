@@ -119,7 +119,7 @@ app.use((req, res, next) => {
     "font-src https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
     "media-src 'self'",
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+    "frame-src 'none'",
     "connect-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",

@@ -46,125 +46,200 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
   }
 
-  // ---------------- Musiqa ----------------
-  const audio = $('audio'), mb = $('mb'), player = $('player'), pv = $('pv');
-  let useMp3 = true, wantMusic = false;
+  // ---------------- Musiqa (faqat saytdagi MP3) ----------------
+  // Brauzerlar ovozni mehmon ekranga tegmaguncha yoqishga ruxsat bermaydi.
+  // Shuning uchun: sahifa ochilishi bilan urinib ko‘ramiz, bo‘lmasa birinchi teginishda boshlaymiz.
+  const audio = $('audio'), mb = $('mb'), bar = $('bar');
+  let hasMusic = null, userPaused = false;
   const setPlaying = on => mb.setAttribute('aria-pressed', String(on));
-  audio.addEventListener('play', () => setPlaying(true));
+  const showMusicBtn = () => { if (hasMusic === false) return; hasMusic = true; mb.hidden = false; bar.classList.remove('solo'); };
+  const noMusic = () => { hasMusic = false; mb.hidden = true; bar.classList.add('solo'); setPlaying(false); };
+
+  audio.addEventListener('play', () => { setPlaying(true); showMusicBtn(); });
   audio.addEventListener('pause', () => setPlaying(false));
-  audio.addEventListener('error', () => { useMp3 = false; setPlaying(false); });
+  audio.addEventListener('loadedmetadata', showMusicBtn);
+  audio.addEventListener('error', noMusic);
+  fetch('/musiqa.mp3', { method: 'HEAD', cache: 'no-store' })
+    .then(r => { if (r.ok) showMusicBtn(); else noMusic(); })
+    .catch(() => {});
 
-  function ytOpen() {
-    if (!C.youtube || (!player.hidden && pv.firstChild)) return;
-    const f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(C.youtube) + '?autoplay=1&rel=0&playsinline=1&loop=1&playlist=' + encodeURIComponent(C.youtube);
-    f.title = 'Musiqa';
-    f.allow = 'autoplay; encrypted-media; picture-in-picture';
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    pv.replaceChildren(f);
-    player.hidden = false;
-    setPlaying(true);
-  }
-  function ytClose() { pv.replaceChildren(); player.hidden = true; setPlaying(false); }
-
-  // Taklifnoma ochilganda MP3 o‘zi chalinadi. MP3 yuklanmagan bo‘lsa,
-  // musiqa tugmasi bosilganda YouTube pleyeri ochiladi.
-  function playMusic() {
-    if (!useMp3 || audio.error) { useMp3 = false; return; }
-    wantMusic = true;
+  function startMusic() {
+    if (hasMusic === false || userPaused || !audio.paused) return;
     const p = audio.play();
-    if (p && p.catch) p.catch(err => {
-      if (audio.error || (err && err.name === 'NotSupportedError')) { useMp3 = false; wantMusic = false; }
-    });
+    if (p && p.catch) p.catch(err => { if (err && err.name === 'NotSupportedError') noMusic(); });
   }
+  startMusic(); // ba'zi telefonlarda darhol chalinadi
 
-  mb.addEventListener('click', () => {
-    if (useMp3 && !audio.error) {
-      if (audio.paused) { wantMusic = true; audio.play().catch(() => {}); }
-      else { wantMusic = false; audio.pause(); }
-    } else if (player.hidden) { wantMusic = true; ytOpen(); }
-    else { wantMusic = false; ytClose(); }
+  // Birinchi teginishdayoq (muhrni surish tugashini kutmasdan)
+  const unlock = () => { startMusic(); };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
+
+  mb.addEventListener('click', e => {
+    e.stopPropagation();
+    if (audio.paused) { userPaused = false; audio.play().catch(() => {}); }
+    else { userPaused = true; audio.pause(); }
   });
-  $('pclose').addEventListener('click', () => { wantMusic = false; ytClose(); });
-
-  // iPhone: musiqa birinchi urinishda boshlanmasa, keyingi teginishda boshlanadi
-  document.addEventListener('touchend', () => {
-    if (wantMusic && useMp3 && audio.paused && !audio.error) audio.play().catch(() => {});
-  }, { passive: true });
 
   // Boshqa ilovaga o‘tilganda to‘xtaydi, qaytganda davom etadi
+  let pausedByHide = false;
   document.addEventListener('visibilitychange', () => {
-    if (!useMp3) return;
-    if (document.hidden) { if (!audio.paused) { audio.pause(); wantMusic = true; } }
-    else if (wantMusic && opened) audio.play().catch(() => {});
+    if (document.hidden) { if (!audio.paused) { pausedByHide = true; audio.pause(); } }
+    else if (pausedByHide) { pausedByHide = false; audio.play().catch(() => {}); }
   });
 
+  // ---------------- Kapalaklar: ekrandan tashqarida to‘xtab turadi ----------------
+  const flies = document.querySelectorAll('.bfly');
+  if ('IntersectionObserver' in window) {
+    const fio = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)));
+    flies.forEach(f => { f.classList.add('off'); fio.observe(f); });
+  }
+
+  // ---------------- Oltin zarralar ----------------
+  if (!reduce) {
+    const dust = $('dust');
+    for (let i = 0; i < 14; i++) {
+      const p = document.createElement('i');
+      const r = (a, b) => (a + Math.random() * (b - a));
+      p.style.setProperty('--x', r(0, 100).toFixed(1) + '%');
+      p.style.setProperty('--sz', r(2, 4.5).toFixed(1) + 'px');
+      p.style.setProperty('--dur', r(14, 26).toFixed(1) + 's');
+      p.style.setProperty('--dl', (-r(0, 26)).toFixed(1) + 's');
+      p.style.setProperty('--dx', r(-40, 40).toFixed(0) + 'px');
+      dust.append(p);
+    }
+  }
+
   // ---------------- Ochilish ekrani ----------------
-  const gate = $('gate'), swipe = $('swipe'), knob = $('knob');
-  let opened = false;
+  const gate = $('gate'), swipe = $('swipe'), knob = $('knob'), fill = $('fill'), swipet = $('swipet');
+  let opened = false, x = 0, max = 0, dragging = false, moved = false, startX = 0;
+  const measure = () => { max = Math.max(1, swipe.clientWidth - knob.offsetWidth - 10); };
+
+  function setX(v) {
+    x = Math.max(0, Math.min(max, v));
+    const p = x / max;
+    knob.style.transform = `translateX(${x}px)`;
+    fill.style.transform = `translateX(calc(-100% + 68px + ${x}px))`;
+    swipet.style.opacity = String(Math.max(0, 1 - p * 1.6));
+    knob.classList.toggle('unlocked', p > 0.78);
+  }
+
+  function burst(cx, cy) {
+    if (reduce) return;
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('i');
+      s.className = 'spk';
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const d = 70 + Math.random() * 120;
+      s.style.left = cx + 'px'; s.style.top = cy + 'px';
+      s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(0) + 'px');
+      s.style.setProperty('--dy', (Math.sin(a) * d - 30).toFixed(0) + 'px');
+      s.style.setProperty('--t', (0.8 + Math.random() * 0.6).toFixed(2) + 's');
+      document.body.append(s);
+      setTimeout(() => s.remove(), 1600);
+    }
+  }
 
   function openGate() {
     if (opened) return;
     opened = true;
-    swipe.classList.add('done');
-    playMusic();
-    gate.classList.add('open');
-    document.body.classList.remove('locked');
-    setTimeout(() => { gate.hidden = true; startAutoScroll(); }, reduce ? 0 : 900);
+    startMusic();
+    if (navigator.vibrate) { try { navigator.vibrate([18, 40, 26]); } catch (e) {} }
+
+    // Muhr ikkiga bo‘linadi
+    const r = knob.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const seal = $('seal');
+    ['a', 'b'].forEach(k => { const h = document.createElement('span'); h.className = 'half ' + k; h.append(seal.querySelector('svg').cloneNode(true)); knob.append(h); });
+    seal.style.visibility = 'hidden';
+    gate.style.setProperty('--fx', cx + 'px'); gate.style.setProperty('--fy', cy + 'px');
+    requestAnimationFrame(() => { knob.classList.add('broken'); gate.classList.add('breaking'); });
+    burst(cx, cy);
+
+    const t = reduce ? 0 : 1;
+    setTimeout(() => {
+      gate.classList.add('opening');            // eshiklar ochiladi
+      document.body.classList.remove('locked'); // sahifa yaqinlashib keladi
+    }, 450 * t);
+    setTimeout(() => document.body.classList.add('show'), 750 * t); // bosh qism ketma-ket chiqadi
+    setTimeout(() => { gate.hidden = true; startAutoScroll(); }, 2200 * t);
   }
 
-  let startX = 0, x = 0, max = 0, dragging = false, moved = false;
+  function autoSlide() {
+    // Muhrga shunchaki bosilsa, o‘zi oxirigacha suriladi
+    measure();
+    const from = x, t0 = performance.now(), dur = 520;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      setX(from + (max - from) * e);
+      if (k < 1) requestAnimationFrame(step); else openGate();
+    };
+    requestAnimationFrame(step);
+  }
+
   knob.addEventListener('pointerdown', e => {
+    if (opened) return;
     dragging = true; moved = false;
-    max = swipe.clientWidth - knob.offsetWidth - 10;
+    knob.classList.add('touched');
+    measure();
     startX = e.clientX - x;
-    knob.setPointerCapture(e.pointerId);
-    knob.style.transition = 'none';
+    try { knob.setPointerCapture(e.pointerId); } catch (err) {}
+    knob.style.transition = fill.style.transition = 'none';
   });
   knob.addEventListener('pointermove', e => {
     if (!dragging) return;
-    x = Math.max(0, Math.min(max, e.clientX - startX));
-    if (x > 6) moved = true;
-    knob.style.transform = `translateX(${x}px)`;
+    const v = e.clientX - startX;
+    if (Math.abs(v - x) > 3) moved = true;
+    setX(v);
   });
   knob.addEventListener('pointerup', () => {
     if (!dragging) return;
     dragging = false;
-    knob.style.transition = 'transform .3s ease';
-    if (!moved || x > max * 0.55) { knob.style.transform = `translateX(${max}px)`; openGate(); }
-    else { x = 0; knob.style.transform = ''; }
+    startMusic();
+    if (!moved) { autoSlide(); return; }
+    if (x > max * 0.6) { autoSlide(); return; }
+    knob.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)';
+    fill.style.transition = 'transform .35s ease';
+    setX(0);
   });
-  knob.addEventListener('pointercancel', () => { dragging = false; x = 0; knob.style.transform = ''; });
-  knob.addEventListener('click', e => { if (e.detail === 0) openGate(); }); // klaviatura
-  swipe.addEventListener('click', e => { if (!e.target.closest('.knob')) openGate(); });
+  knob.addEventListener('pointercancel', () => { dragging = false; setX(0); });
+  knob.addEventListener('click', e => { if (e.detail === 0 && !opened) autoSlide(); }); // klaviatura
+  swipe.addEventListener('click', e => { if (!e.target.closest('.knob') && !opened) autoSlide(); });
+  addEventListener('resize', () => { if (!opened) { measure(); setX(x); } });
 
   // ---------------- Avtomatik aylantirish ----------------
   function startAutoScroll() {
     if (reduce) return;
     const evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-    let raf = 0, stopped = false, pos = window.scrollY, last = 0;
+    let raf = 0, stopped = false, pos = 0, last = 0;
     const stop = () => { stopped = true; cancelAnimationFrame(raf); evs.forEach(ev => removeEventListener(ev, stop)); };
     const step = t => {
       if (stopped) return;
-      const dt = last ? Math.min(64, t - last) : 16;
+      const dt = last ? Math.min(50, t - last) : 16.7;
       last = t;
-      pos += dt * 0.045;
+      pos += dt * 0.06; // ~60px/soniya: har kadrda 1px — silliq
       const maxY = document.documentElement.scrollHeight - window.innerHeight;
       if (pos >= maxY) { window.scrollTo({ top: maxY, behavior: 'instant' }); return stop(); }
       window.scrollTo({ top: pos, behavior: 'instant' });
       raf = requestAnimationFrame(step);
     };
     evs.forEach(ev => addEventListener(ev, stop, { passive: true }));
-    setTimeout(() => { if (!stopped) { pos = window.scrollY; raf = requestAnimationFrame(step); } }, 1400);
+    setTimeout(() => { if (!stopped) { pos = window.scrollY; raf = requestAnimationFrame(step); } }, 2600);
   }
 
   // ---------------- Paydo bo‘lish animatsiyasi ----------------
+  document.querySelectorAll('.sec, .foot').forEach(sec => {
+    sec.querySelectorAll('.rv').forEach((el, i) => el.style.setProperty('--t', Math.min(i * 0.09, 0.6).toFixed(2) + 's'));
+  });
   const rv = document.querySelectorAll('.rv');
   if ('IntersectionObserver' in window && !reduce) {
     const io = new IntersectionObserver(es => es.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-    }), { rootMargin: '0px 0px -8% 0px' });
+      if (e.isIntersecting && document.body.classList.contains('show')) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -10% 0px' });
     rv.forEach(el => io.observe(el));
+    // Eshik ochilgach, ko‘rinib turganlarini ham ochamiz
+    const recheck = () => rv.forEach(el => { if (!el.classList.contains('in')) { io.unobserve(el); io.observe(el); } });
+    new MutationObserver(() => { if (document.body.classList.contains('show')) recheck(); })
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
   } else rv.forEach(el => el.classList.add('in'));
 
   // ---------------- Sana, sanoq, kalendar ----------------
@@ -183,7 +258,6 @@
     $('dyear').textContent = String(Y);
     $('vaqt').textContent = `${D}-${MON[M - 1].toLowerCase()}${soat ? ', soat ' + soat : ''}`;
 
-    // Kalendar
     $('calh').textContent = `${MON[M - 1]} ${Y}`;
     const cg = $('calg');
     ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].forEach(d => { const s = document.createElement('span'); s.className = 'cw'; s.textContent = d; cg.append(s); });
@@ -201,18 +275,22 @@
       cg.append(s);
     }
 
-    // Orqaga sanoq
     const els = ['cdd', 'cdh', 'cdm', 'cds'].map($);
     const tick = () => {
-      let s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+      const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
       if (s === 0) { $('cd').hidden = true; $('cddone').hidden = false; return false; }
       const v = [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60];
-      els.forEach((el, i) => { el.textContent = pad(v[i]); });
+      els.forEach((el, i) => {
+        const nv = pad(v[i]);
+        if (el.textContent !== nv) {
+          el.textContent = nv;
+          if (!reduce && opened) { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+        }
+      });
       return true;
     };
     if (tick()) { const iv = setInterval(() => { if (!tick()) clearInterval(iv); }, 1000); }
 
-    // Kalendarga qo‘shish
     $('ics').addEventListener('click', () => {
       const f = t => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
       const end = target + 4 * 3600 * 1000;
@@ -243,11 +321,10 @@
   // ---------------- Fotoalbom ----------------
   const galt = $('galt'), figs = Array.from(galt.children);
   const galFx = () => {
-    const r = galt.getBoundingClientRect(), c = r.left + r.width / 2;
+    const c = galt.scrollLeft + galt.clientWidth / 2;
     figs.forEach(f => {
       const w = f.offsetWidth || 1;
-      const center = f.offsetLeft - galt.scrollLeft + r.left + w / 2;
-      const d = Math.min(1, Math.abs(center - c) / w);
+      const d = Math.min(1, Math.abs(f.offsetLeft + w / 2 - c) / w);
       f.style.setProperty('--s', (1 - 0.18 * d).toFixed(3));
       f.style.setProperty('--o', (1 - 0.45 * d).toFixed(3));
     });
@@ -277,7 +354,7 @@
   let galVisible = false;
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { galVisible = es[0].isIntersecting; }).observe(galt);
   if (!reduce) setInterval(() => { if (galVisible && opened && Date.now() > galHold && !document.hidden) galGo(galIdx() + 1); }, 4500);
-  requestAnimationFrame(() => { galGo(0); galFx(); });
+  requestAnimationFrame(() => { galt.scrollLeft = 0; galFx(); });
 
   // ---------------- Tashrifni tasdiqlash ----------------
   const opt = $('opt'), send = $('send'), rst = $('rst'), cnt = $('cnt');
@@ -328,10 +405,9 @@
     const open = wl.hidden;
     wl.hidden = !open;
     wall.setAttribute('aria-expanded', String(open));
-    wall.firstChild.textContent = open ? 'Tilaklarni yopish ' : 'Barcha tilaklarni o‘qish ';
+    $('wallt').textContent = open ? 'Yopish' : 'Barcha tilaklar';
   });
 
-  // Tilak yozish oynasi
   const sheet = $('sheet'), wf = $('wf'), wn = $('wn'), wt = $('wt'), wsend = $('wsend'), wst = $('wst');
   const openSheet = () => {
     wst.textContent = '';
@@ -389,7 +465,7 @@
     if (s.myWish && !prefilled) { prefilled = true; wn.value = s.myWish.name || ''; wt.value = s.myWish.text || ''; }
     if (typeof s.views === 'number') { $('vn').textContent = String(s.views); $('views').hidden = false; }
     const list = Array.isArray(s.tilaklar) ? s.tilaklar : [];
-    const changed = list.length !== wishes.length || (list[0] && wishes[0] && list[0].id !== wishes[0].id) || (list[0] && list[0].at !== (wishes[0] || {}).at);
+    const changed = list.length !== wishes.length || (list[0] && (!wishes[0] || list[0].id !== wishes[0].id || list[0].at !== wishes[0].at));
     wishes = list;
     if (wi >= wishes.length) wi = 0;
     if (changed || !wishesShown) { wishesShown = true; showWish(); renderWishList(); }

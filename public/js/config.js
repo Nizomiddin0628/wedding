@@ -12,9 +12,7 @@ window.TAKLIF = {
 
   // Kalendarga qo‘shish uchun
   nomi: 'Ulug‘bek va Zarnigorning nikoh to‘yi',
-  joy: 'Yakkasaroy to‘yxonasi, Marhamat tumani, Andijon viloyati',
+  joy: 'Yakkasaroy to‘yxonasi, Marhamat tumani, Andijon viloyati'
 
-  // MP3 yuklanmagan bo‘lsa, musiqa shu YouTube videodan chalinadi
-  // (Maher Zain — For the Rest of My Life, rasmiy video)
-  youtube: 'PHbZ9SXHJwA'
+  // Musiqa: MP3 faylni /admin sahifasidan yuklang (faqat serverda saqlanadi)
 };

@@ -25,7 +25,7 @@
       $('mstate').textContent = `Yuklangan: ${fmtSize(m.size)}, ${fmtDate(m.at)}. Mehmon taklifnomani ochganda shu musiqa chalinadi.`;
       p.src = '/musiqa.mp3?v=' + Math.round(m.at); p.hidden = false; $('mdel').hidden = false;
     } else {
-      $('mstate').textContent = 'MP3 yuklanmagan. Hozircha musiqa YouTube pleyeri orqali chalinadi.';
+      $('mstate').textContent = 'MP3 hali yuklanmagan, shuning uchun saytda musiqa chalinmaydi. Pastdagi tugma orqali MP3 faylni tanlang.';
       p.removeAttribute('src'); p.hidden = true; $('mdel').hidden = true;
     }
   }

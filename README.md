@@ -3,7 +3,7 @@
 Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin rang), uchib yurgan kapalaklar bilan bezatilgan.
 
 **Saytda nimalar bor:**
-- **Ochilish ekrani**: mehmon muhrni surib taklifnomani ochadi, shu zahoti musiqa chalina boshlaydi va sahifa sekin o‘zi aylanadi
+- **Ochilish ekrani**: mehmon muhrni suradi, muhr sinib oltin uchqunlar sochiladi, ikki eshik ochilib taklifnoma chiqadi; musiqa birinchi teginishda boshlanadi va sahifa sekin o‘zi aylanadi
 - Kelin-kuyov rasmlari, to‘yxona, vaqt va manzil, "Xaritada ochish" tugmasi
 - **Sana**: katta sana, orqaga sanoq (kun, soat, daqiqa, soniya), kalendar va "Kalendarga qo‘shish" tugmasi
 - **Fotoalbom**: aylanadigan rasmlar karuseli
@@ -16,7 +16,7 @@ Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin r
 ## Sana va musiqa
 
 - **To‘y sanasi**: `public/js/config.js` faylidagi `sana: ''` qatoriga yozing, masalan `sana: '2026-12-26'`. Sana yozilmaguncha sanoq va kalendar ko‘rinmaydi.
-- **Musiqa**: `http://185.196.215.179:3000/admin` sahifasini oching, admin kalitini kiriting va MP3 faylni tanlang. Fayl faqat serverda saqlanadi, GitHub'ga chiqmaydi. MP3 yuklanmaguncha "Musiqa" tugmasi YouTube pleyerini ochadi.
+- **Musiqa**: `http://185.196.215.179:3000/admin` sahifasini oching, admin kalitini kiriting va MP3 faylni tanlang. Fayl faqat serverda saqlanadi, GitHub'ga chiqmaydi. Musiqa mehmon ekranga birinchi marta tekkanda boshlanadi (brauzerlar undan oldin ovoz chiqarishga ruxsat bermaydi). MP3 yuklanmaguncha musiqa tugmasi ko‘rinmaydi.
 
 Texnologiya: Node.js + Express. Ma'lumotlar `data/db.json` faylida saqlanadi, Docker'da esa alohida volume'da turadi.
 
@@ -81,7 +81,7 @@ curl -X DELETE -H "x-admin-key: KALIT" http://185.196.215.179/api/tilaklar/ID
 - Ismlar, to‘yxona, vaqt, manzil va taklif matni: `public/index.html`
 - Rasmlar: `public/images/` (`juftlik.jpg` — bosh rasm, `kuyov.jpg`, `kelin.jpg`)
 - Ranglar va shriftlar: `public/css/style.css`
-- Sana, vaqt va YouTube video: `public/js/config.js`
+- Sana va vaqt: `public/js/config.js`
 - Qo‘shiq (MP3): `/admin` sahifasi orqali
 
 O‘zgartirib, push qilsangiz, sayt serverda o‘zi yangilanadi.
