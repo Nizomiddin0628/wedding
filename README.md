@@ -2,25 +2,36 @@
 
 Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin rang), uchib yurgan kapalaklar bilan bezatilgan.
 
+**Ikki tomon:** sayt kuyov tomoni va kelin tomoniga bo‘lingan. Har bir tomonning o‘z havolasi bor:
+
+| Sahifa | Kim uchun |
+|---|---|
+| `/kuyov` | Kuyov tomoni mehmonlari |
+| `/kelin` | Kelin tomoni mehmonlari |
+| `/` | Ikkala tomonni tanlash sahifasi |
+| `/admin` | Boshqaruv |
+
+Har bir tomonning **o‘z** to‘yxonasi, manzili, sanasi, vaqti, tadbir nomi, taklif matni, rasmlari (bosh rasm, kuyov, kelin, fotoalbom), musiqasi, mehmonlari ("Albatta boraman"), tilaklari va ko‘rishlar soni bor. Bir tomondagi o‘zgarish ikkinchi tomonga ta'sir qilmaydi. Kelin tomonida ismlar kelin ismidan boshlanadi.
+
 **Saytda nimalar bor:**
 - **Ochilish ekrani**: mehmon muhrni suradi, muhr sinib oltin uchqunlar sochiladi, ikki eshik ochilib taklifnoma chiqadi; musiqa birinchi teginishda boshlanadi va sahifa sekin o‘zi aylanadi
 - Kelin-kuyov rasmlari, to‘yxona, vaqt va manzil, "Xaritada ochish" tugmasi
-- **Sana**: katta sana, orqaga sanoq (kun, soat, daqiqa, soniya), kalendar va "Kalendarga qo‘shish" tugmasi
-- **Fotoalbom**: aylanadigan rasmlar karuseli
-- **"Albatta boraman!"** tugmasi: mehmon tasdiqlaydi, nechta mehmon tasdiqlagani ko‘rinib turadi
-- **Tilaklar**: mehmonlar ism va tilak qoldiradi, tilaklar karuselda va ro‘yxatda ko‘rinadi
-- **Ulashish** tugmasi va taklifnoma necha marta ko‘rilgani
-- **Boshqaruv sahifasi** (`/admin`): MP3 yuklash, javoblar, ko‘rishlar soni, tilaklarni o‘chirish
-- Telegram va boshqa ilovalarda havola rasm va sarlavha bilan chiqadi (Open Graph)
+- **Sana**: katta sana, orqaga sanoq, kalendar va "Kalendarga qo‘shish" tugmasi
+- **Fotoalbom** karuseli, **tilaklar** karuseli va ro‘yxati, **ulashish** tugmasi, ko‘rishlar soni
+- Telegram va boshqa ilovalarda havola shu tomonning rasmi va sarlavhasi bilan chiqadi
 
-## Sana va musiqa
+## Boshqaruv (`/admin`)
 
-- **To‘y sanasi**: `public/js/config.js` faylidagi `sana: ''` qatoriga yozing, masalan `sana: '2026-12-26'`. Sana yozilmaguncha sanoq va kalendar ko‘rinmaydi.
-- **Musiqa**: `http://185.196.215.179:3000/admin` sahifasini oching, admin kalitini kiriting va MP3 faylni tanlang. Fayl faqat serverda saqlanadi, GitHub'ga chiqmaydi. Musiqa mehmon ekranga birinchi marta tekkanda boshlanadi (brauzerlar undan oldin ovoz chiqarishga ruxsat bermaydi). MP3 yuklanmaguncha musiqa tugmasi ko‘rinmaydi.
+Uchta kalit bor:
 
-Texnologiya: Node.js + Express. Ma'lumotlar `data/db.json` faylida saqlanadi, Docker'da esa alohida volume'da turadi.
+- **Asosiy kalit** (`.env` dagi `ADMIN_KEY`): ikkala tomonni boshqaradi va tomonlar kalitlarini ko‘radi.
+- **Kuyov tomoni kaliti** va **kelin tomoni kaliti**: faqat o‘z tomonini boshqaradi. Ular birinchi ishga tushishda o‘zi yaratiladi. Asosiy kalit bilan kirib, "Tomonlar kalitlari" bo‘limidan ko‘rasiz va har bir oilaga o‘zinikini berasiz. Kerak bo‘lsa, "Yangi kalit" tugmasi bilan almashtirasiz.
 
----
+Boshqaruvda har bir tomon:
+- **To‘y sozlamalari**: ismlar, tadbir (Nikoh to‘yi, Kelin to‘yi, Qiz bazmi…), sana, vaqt, to‘yxona, manzil, xarita havolasi, taklif matni, to‘y egalari
+- **Rasmlar**: bosh rasm, kuyov va kelin rasmi, fotoalbom (12 tagacha). Telefondagi rasm yuklashdan oldin o‘zi kichraytiriladi
+- **Musiqa**: MP3 yuklash. Fayl faqat serverda saqlanadi, GitHub'ga chiqmaydi. Musiqa mehmon ekranga birinchi marta tekkanda boshlanadi (brauzerlar undan oldin ovoz chiqarishga ruxsat bermaydi). MP3 yuklanmaguncha musiqa tugmasi ko‘rinmaydi
+- **Mehmonlar soni**, **ko‘rishlar** va **tilaklar** (keraksizini o‘chirish mumkin)
 
 ## Kompyuterda ishga tushirish
 
@@ -64,31 +75,16 @@ docker compose -f /opt/taklifnoma/docker-compose.yml logs -f   # jurnal
 2. `/opt/taklifnoma/.env` faylida `APP_BIND=127.0.0.1`, `APP_PORT=3000` va `SITE_URL=https://domeningiz.uz` qiling, keyin `cd /opt/taklifnoma && docker compose up -d` buyrug‘ini bering.
 3. `deploy/nginx.conf` namunasini nginx'ga qo‘shing va `certbot` bilan bepul SSL oling. Buyruqlar fayl ichida yozilgan.
 
-## Tilaklarni boshqarish (admin)
+## Dizaynni o‘zgartirish
 
-`.env` faylidagi `ADMIN_KEY` bilan ishlaydi:
-
-```bash
-# Barcha tilaklar va tasdiqlaganlar soni
-curl -H "x-admin-key: KALIT" http://185.196.215.179/api/admin
-
-# Tilakni o‘chirish (id yuqoridagi ro‘yxatda bor)
-curl -X DELETE -H "x-admin-key: KALIT" http://185.196.215.179/api/tilaklar/ID
-```
-
-## Matn va rasmlarni o‘zgartirish
-
-- Ismlar, to‘yxona, vaqt, manzil va taklif matni: `public/index.html`
-- Rasmlar: `public/images/` (`juftlik.jpg` — bosh rasm, `kuyov.jpg`, `kelin.jpg`)
-- Ranglar va shriftlar: `public/css/style.css`
-- Sana va vaqt: `public/js/config.js`
-- Qo‘shiq (MP3): `/admin` sahifasi orqali
+- Sahifa shabloni: `public/index.html` (matnlar `/admin` dan to‘ldiriladi)
+- Ranglar, shriftlar va animatsiyalar: `public/css/style.css`
+- Standart rasmlar (tomon o‘z rasmini yuklamaguncha ko‘rinadi): `public/images/`
 
 O‘zgartirib, push qilsangiz, sayt serverda o‘zi yangilanadi.
 
 ## Ma'lumotlarning zaxira nusxasi
 
 ```bash
-docker cp taklifnoma:/app/data/db.json ./db-zaxira.json
-docker cp taklifnoma:/app/data/musiqa.mp3 ./musiqa-zaxira.mp3
+docker cp taklifnoma:/app/data ./taklifnoma-zaxira     # db.json + media/ (rasmlar, musiqa)
 ```

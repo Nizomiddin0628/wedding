@@ -1,8 +1,10 @@
 'use strict';
 
 /**
- * Taklifnoma serveri: saytni ko‘rsatadi va mehmonlarning javoblari hamda tilaklarini saqlaydi.
- * Ma'lumotlar data/db.json faylida turadi (Docker'da alohida volume'da).
+ * Taklifnoma serveri — ikki tomon: kuyov tomoni (/kuyov) va kelin tomoni (/kelin).
+ * Har bir tomonning o‘z sozlamalari (to‘yxona, sana, vaqt…), rasmlari, musiqasi,
+ * mehmonlari (“Albatta boraman”), tilaklari va ko‘rishlar soni bor.
+ * Ma'lumotlar data/ papkasida (Docker'da alohida volume'da): db.json va media/<tomon>/.
  */
 
 const express = require('express');
@@ -14,39 +16,94 @@ const crypto = require('crypto');
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
 
-const LIMITS = { name: 60, text: 500, rsvp: 5000, wishes: 2000, viewers: 50000 };
-const MUSIC_FILE = path.join(DATA_DIR, 'musiqa.mp3');
+const SIDES = ['kuyov', 'kelin'];
+const SIDE_NAME = { kuyov: 'Kuyov tomoni', kelin: 'Kelin tomoni' };
+const LIMITS = { name: 60, text: 500, rsvp: 5000, wishes: 2000, viewers: 50000, album: 12 };
+const IMG_MAX = 6 * 1024 * 1024;   // 6 MB
 const MUSIC_MAX = 30 * 1024 * 1024; // 30 MB
 const GUEST_RE = /^[A-Za-z0-9-]{8,64}$/;
+const FILE_RE = /^[a-z0-9-]+\.(jpg|png|webp)$/;
+const MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+const DEFAULT_SETTINGS = {
+  kuyov: 'Ulug‘bek',
+  kelin: 'Zarnigor',
+  tadbir: 'Nikoh to‘yi',
+  sana: '2026-12-30',
+  soat: '10:00',
+  toyxona: 'Yakkasaroy to‘yxonasi',
+  manzil: 'Andijon viloyati, Marhamat tumani',
+  xarita: '',
+  taklif: '',
+  egalar: ''
+};
+const DEFAULT_MEDIA = {
+  hero: '/images/juftlik.jpg',
+  kuyov: '/images/kuyov.jpg',
+  kelin: '/images/kelin.jpg',
+  album: ['/images/album-1.jpg', '/images/album-2.jpg', '/images/album-3.jpg']
+};
 
 // ---------- Saqlash ----------
-let db = { rsvp: {}, tilaklar: [], viewers: {} };
+const emptySide = () => ({
+  settings: { ...DEFAULT_SETTINGS },
+  media: { hero: null, kuyov: null, kelin: null, album: [] },
+  rsvp: {}, tilaklar: [], viewers: {}
+});
+let db = { sides: { kuyov: emptySide(), kelin: emptySide() }, keys: {} };
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+
+function normalizeSide(s) {
+  const out = emptySide();
+  if (!isObj(s)) return out;
+  if (isObj(s.settings)) for (const k of Object.keys(DEFAULT_SETTINGS)) if (typeof s.settings[k] === 'string') out.settings[k] = s.settings[k];
+  if (isObj(s.media)) {
+    for (const k of ['hero', 'kuyov', 'kelin']) if (typeof s.media[k] === 'string' && FILE_RE.test(s.media[k])) out.media[k] = s.media[k];
+    if (Array.isArray(s.media.album)) out.media.album = s.media.album.filter(f => typeof f === 'string' && FILE_RE.test(f)).slice(0, LIMITS.album);
+  }
+  if (isObj(s.rsvp)) out.rsvp = s.rsvp;
+  if (Array.isArray(s.tilaklar)) out.tilaklar = s.tilaklar;
+  if (isObj(s.viewers)) out.viewers = s.viewers;
+  return out;
+}
 
 function loadDb() {
-  let raw;
-  try {
-    raw = fs.readFileSync(DB_FILE, 'utf8');
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
-    return; // hali fayl yo‘q — bo‘sh boshlaymiz
+  let raw = null, changed = false;
+  try { raw = fs.readFileSync(DB_FILE, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (raw) {
+    try {
+      const d = JSON.parse(raw);
+      if (isObj(d.sides)) {
+        db.sides = { kuyov: normalizeSide(d.sides.kuyov), kelin: normalizeSide(d.sides.kelin) };
+        db.keys = isObj(d.keys) ? d.keys : {};
+      } else {
+        // Eski (bitta tomonli) ma'lumot — kuyov tomoniga ko‘chiramiz
+        db.sides.kuyov = normalizeSide({ rsvp: d.rsvp, tilaklar: d.tilaklar, viewers: d.viewers });
+        changed = true;
+      }
+    } catch (e) {
+      const bad = DB_FILE + '.buzilgan-' + Date.now();
+      fs.renameSync(DB_FILE, bad);
+      console.error('db.json o‘qilmadi, nusxasi saqlandi:', bad);
+    }
   }
-  try {
-    const d = JSON.parse(raw);
-    db = {
-      rsvp: d && typeof d.rsvp === 'object' && !Array.isArray(d.rsvp) ? d.rsvp : {},
-      tilaklar: d && Array.isArray(d.tilaklar) ? d.tilaklar : [],
-      viewers: d && typeof d.viewers === 'object' && !Array.isArray(d.viewers) ? d.viewers : {}
-    };
-  } catch (e) {
-    // Buzilgan faylni ustidan yozib yubormaslik uchun nusxasini saqlab qo‘yamiz
-    const bad = DB_FILE + '.buzilgan-' + Date.now();
-    fs.renameSync(DB_FILE, bad);
-    console.error('db.json o‘qilmadi, nusxasi saqlandi:', bad);
+  for (const side of SIDES) {
+    fs.mkdirSync(path.join(MEDIA_DIR, side), { recursive: true });
+    if (typeof db.keys[side] !== 'string' || db.keys[side].length < 12) { db.keys[side] = newKey(); changed = true; }
   }
+  // Eski musiqa fayli bo‘lsa — ikkala tomonga ham nusxa (keyin har biri o‘zinikini qo‘yadi)
+  const oldMusic = path.join(DATA_DIR, 'musiqa.mp3');
+  if (fs.existsSync(oldMusic)) {
+    for (const side of SIDES) if (!fs.existsSync(musicPath(side))) fs.copyFileSync(oldMusic, musicPath(side));
+    fs.rmSync(oldMusic, { force: true });
+  }
+  if (changed) saveDb();
 }
 
 let saving = Promise.resolve();
@@ -64,35 +121,105 @@ function saveDb() {
 }
 
 // ---------- Yordamchilar ----------
+const newKey = () => crypto.randomBytes(8).toString('hex');
 const clean = (v, max) => (typeof v === 'string'
   ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max)
   : '');
+const musicPath = side => path.join(MEDIA_DIR, side, 'musiqa.mp3');
+function musicInfo(side) {
+  try { const st = fs.statSync(musicPath(side)); return { size: st.size, at: st.mtimeMs }; } catch (e) { return null; }
+}
+const mediaUrl = (side, f) => `/media/${side}/${f}`;
 
-function publicState(guest) {
-  const tilaklar = db.tilaklar
-    .slice()
-    .sort((a, b) => b.at - a.at)
-    .map(w => ({ id: w.id, name: w.name, text: w.text, at: w.at }));
-  const mine = guest ? db.tilaklar.find(w => w.guest === guest) : null;
+function resolvedMedia(side) {
+  const m = db.sides[side].media;
   return {
-    rsvpCount: Object.keys(db.rsvp).length,
-    views: Object.keys(db.viewers).length,
-    going: Boolean(guest && db.rsvp[guest]),
+    hero: m.hero ? mediaUrl(side, m.hero) : DEFAULT_MEDIA.hero,
+    kuyov: m.kuyov ? mediaUrl(side, m.kuyov) : DEFAULT_MEDIA.kuyov,
+    kelin: m.kelin ? mediaUrl(side, m.kelin) : DEFAULT_MEDIA.kelin,
+    album: m.album.length ? m.album.map(f => mediaUrl(side, f)) : DEFAULT_MEDIA.album.slice()
+  };
+}
+
+function publicState(side, guest) {
+  const s = db.sides[side];
+  const tilaklar = s.tilaklar.slice().sort((a, b) => b.at - a.at)
+    .map(w => ({ id: w.id, name: w.name, text: w.text, at: w.at }));
+  const mine = guest ? s.tilaklar.find(w => w.guest === guest) : null;
+  return {
+    rsvpCount: Object.keys(s.rsvp).length,
+    views: Object.keys(s.viewers).length,
+    going: Boolean(guest && s.rsvp[guest]),
     myWish: mine ? { name: mine.name, text: mine.text } : null,
     tilaklar
   };
+}
+
+function validDate(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+function cleanSettings(input) {
+  const i = isObj(input) ? input : {};
+  const out = {
+    kuyov: clean(i.kuyov, 40), kelin: clean(i.kelin, 40), tadbir: clean(i.tadbir, 40),
+    sana: clean(i.sana, 10), soat: clean(i.soat, 5),
+    toyxona: clean(i.toyxona, 80), manzil: clean(i.manzil, 160),
+    xarita: clean(i.xarita, 500), taklif: clean(i.taklif, 600), egalar: clean(i.egalar, 160)
+  };
+  const errors = [];
+  if (!out.kuyov) errors.push('Kuyov ismini yozing');
+  if (!out.kelin) errors.push('Kelin ismini yozing');
+  if (!out.tadbir) out.tadbir = DEFAULT_SETTINGS.tadbir;
+  if (out.sana && !validDate(out.sana)) errors.push('Sana noto‘g‘ri');
+  if (out.soat && !/^([01]\d|2[0-3]):[0-5]\d$/.test(out.soat)) errors.push('Vaqt noto‘g‘ri');
+  if (out.xarita && !/^https?:\/\/[^\s<>"']+$/i.test(out.xarita)) errors.push('Xarita havolasi https:// bilan boshlanishi kerak');
+  return { out, errors };
 }
 
 function sameKey(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
-
-function requireAdmin(req, res, next) {
-  if (!ADMIN_KEY) return res.status(404).json({ error: 'Topilmadi' });
-  if (!sameKey(req.get('x-admin-key') || '', ADMIN_KEY)) return res.status(401).json({ error: 'Kalit noto‘g‘ri' });
+function roleOf(req) {
+  const k = req.get('x-admin-key') || '';
+  if (!k) return null;
+  if (ADMIN_KEY && sameKey(k, ADMIN_KEY)) return 'super';
+  for (const side of SIDES) if (db.keys[side] && sameKey(k, db.keys[side])) return side;
+  return null;
+}
+function requireSide(req, res, next) {
+  const role = roleOf(req);
+  if (!role) return res.status(401).json({ error: 'Kalit noto‘g‘ri' });
+  if (role !== 'super' && role !== req.params.side) return res.status(403).json({ error: 'Bu kalit boshqa tomon uchun' });
+  req.role = role;
   next();
 }
+function requireSuper(req, res, next) {
+  if (roleOf(req) !== 'super') return res.status(403).json({ error: 'Faqat asosiy kalit bilan' });
+  next();
+}
+
+function imageExt(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+function looksLikeMp3(buf) {
+  if (!buf || buf.length < 4) return false;
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true; // ID3
+  return buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0; // MPEG kadr
+}
+async function writeAtomic(file, data) {
+  const tmp = file + '.tmp';
+  await fsp.writeFile(tmp, data);
+  await fsp.rename(tmp, file);
+}
+const removeMedia = (side, f) => (f && FILE_RE.test(f) ? fsp.rm(path.join(MEDIA_DIR, side, f), { force: true }) : Promise.resolve());
 
 // Oddiy cheklov: bitta IP'dan 10 daqiqada 30 tagacha yozish
 const hits = new Map();
@@ -106,6 +233,80 @@ function rateLimit(req, res, next) {
 }
 setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (now > h.reset) hits.delete(k); }, 60 * 1000).unref();
 
+// ---------- Sahifa shabloni ----------
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const initial = s => (Array.from(String(s).trim())[0] || '').toLocaleUpperCase('uz');
+const TPL_INDEX = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+const TPL_CHOOSE = fs.readFileSync(path.join(PUBLIC_DIR, 'tanlash.html'), 'utf8');
+function fill(tpl, vals) {
+  return tpl.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (m, raw, txt) => (raw ? String(vals[raw] ?? '') : esc(vals[txt])));
+}
+function origin(req) {
+  if (SITE_URL) return SITE_URL;
+  const host = String(req.get('host') || '');
+  return /^[a-z0-9.:-]+$/i.test(host) ? `${req.protocol}://${host}` : '';
+}
+function dateText(sana) {
+  if (!validDate(sana)) return '';
+  const [, m, d] = sana.split('-').map(Number);
+  return `${d}-${MON[m - 1]}`;
+}
+
+function sideInfo(side) {
+  const st = db.sides[side].settings;
+  const pair = side === 'kelin' ? [st.kelin, st.kuyov] : [st.kuyov, st.kelin];
+  const tadbir = st.tadbir || DEFAULT_SETTINGS.tadbir;
+  const tLow = tadbir.toLocaleLowerCase('uz');
+  const dt = dateText(st.sana);
+  const when = [dt, st.soat ? `soat ${st.soat}` : ''].filter(Boolean).join(', ');
+  return { st, pair, tadbir, tLow, dt, when };
+}
+
+function renderSide(req, side) {
+  const { st, pair, tadbir, tLow, when } = sideInfo(side);
+  const media = resolvedMedia(side);
+  const portraits = side === 'kelin' ? [media.kelin, media.kuyov] : [media.kuyov, media.kelin];
+  const o = origin(req);
+  const lead = st.taklif || `Sizni ${pair[0]} va ${pair[1]}ning ${tLow}ga faxriy mehmon sifatida taklif etamiz. Ushbu qutlug‘ kunda quvonchimizni siz bilan baham ko‘rishni istaymiz!`;
+  const xarita = st.xarita || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([st.toyxona, st.manzil].filter(Boolean).join(', ')));
+  const music = Boolean(musicInfo(side));
+  const cfg = {
+    side, sana: validDate(st.sana) ? st.sana : '', soat: st.soat, music,
+    nomi: `${pair[0]} va ${pair[1]}ning ${tLow}`, joy: [st.toyxona, st.manzil].filter(Boolean).join(', '),
+    title: `${pair[0]} & ${pair[1]} — ${tadbir}`
+  };
+  const album = media.album.map((u, i) => `<figure><img src="${esc(u)}" alt="Rasm ${i + 1}" loading="lazy"></figure>`).join('\n        ');
+  return fill(TPL_INDEX, {
+    TITLE: `${pair[0]} & ${pair[1]} — ${tadbir} taklifnomasi`,
+    OG_TITLE: `${pair[0]} & ${pair[1]} — ${tadbir}`,
+    DESC: `Hurmatli mehmon, sizni ${pair[0]} va ${pair[1]}ning ${tLow}ga taklif qilamiz. ${st.toyxona}${when ? ', ' + when : ''}.`,
+    OG_IMAGE: o + media.hero, URL: `${o}/${side}`,
+    N1: pair[0], N2: pair[1], I1: initial(pair[0]), I2: initial(pair[1]),
+    TADBIR: tadbir, HERO: media.hero, P1: portraits[0], P2: portraits[1],
+    TOYXONA: st.toyxona, MANZIL: st.manzil, XARITA: xarita, LEAD: lead,
+    VAQT: when ? when.charAt(0).toLocaleUpperCase('uz') + when.slice(1) : '',
+    EGALAR: st.egalar ? `<p class="egalar">${esc(st.egalar)}</p>` : '',
+    ALBUM: album,
+    AUDIO: music ? `<audio id="audio" src="/musiqa/${side}.mp3" preload="auto" loop></audio>` : '<audio id="audio" preload="none"></audio>',
+    CFG: JSON.stringify(cfg).replace(/</g, '\\u003c')
+  });
+}
+
+function renderChooser(req) {
+  const cards = SIDES.map(side => {
+    const { st, pair, tadbir, when } = sideInfo(side);
+    return `<a class="card" href="/${side}">
+      <span class="who">${esc(SIDE_NAME[side])}</span>
+      <span class="nm">${esc(pair[0])} &amp; ${esc(pair[1])}</span>
+      <span class="ev">${esc(tadbir)}</span>
+      <span class="pl">${esc(st.toyxona)}${when ? ' · ' + esc(when) : ''}</span>
+      <span class="go">Taklifnomani ochish ›</span>
+    </a>`;
+  }).join('\n    ');
+  const k = db.sides.kuyov.settings;
+  return fill(TPL_CHOOSE, { CARDS: cards, I1: initial(k.kuyov), I2: initial(k.kelin), TITLE: `${k.kuyov} & ${k.kelin} — taklifnoma`, OG_IMAGE: origin(req) + resolvedMedia('kuyov').hero });
+}
+
 // ---------- Ilova ----------
 const app = express();
 app.disable('x-powered-by');
@@ -118,7 +319,7 @@ app.use((req, res, next) => {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
-    "media-src 'self'",
+    "media-src 'self' blob:",
     "frame-src 'none'",
     "connect-src 'self'",
     "base-uri 'self'",
@@ -131,113 +332,172 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '4kb' }));
+app.use(express.json({ limit: '16kb' }));
+app.param('side', (req, res, next, side) => (SIDES.includes(side) ? next() : res.status(404).json({ error: 'Topilmadi' })));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-app.get('/api/state', (req, res) => {
+// ----- Mehmonlar uchun API (har bir tomon alohida) -----
+app.get('/api/:side/state', (req, res) => {
   const guest = GUEST_RE.test(String(req.query.guest || '')) ? String(req.query.guest) : null;
-  res.set('Cache-Control', 'no-store').json(publicState(guest));
+  res.set('Cache-Control', 'no-store').json(publicState(req.params.side, guest));
 });
 
-app.post('/api/view', async (req, res) => {
+app.post('/api/:side/view', async (req, res) => {
+  const s = db.sides[req.params.side];
   const guest = String((req.body && req.body.guest) || '');
   if (!GUEST_RE.test(guest)) return res.status(400).json({ error: 'Noto‘g‘ri so‘rov' });
-  if (!db.viewers[guest] && Object.keys(db.viewers).length < LIMITS.viewers) {
-    db.viewers[guest] = Date.now();
-    await saveDb();
-  }
-  res.set('Cache-Control', 'no-store').json(publicState(guest));
+  if (!s.viewers[guest] && Object.keys(s.viewers).length < LIMITS.viewers) { s.viewers[guest] = Date.now(); await saveDb(); }
+  res.set('Cache-Control', 'no-store').json(publicState(req.params.side, guest));
 });
 
-app.post('/api/rsvp', rateLimit, async (req, res) => {
+app.post('/api/:side/rsvp', rateLimit, async (req, res) => {
+  const s = db.sides[req.params.side];
   const guest = String((req.body && req.body.guest) || '');
   if (!GUEST_RE.test(guest)) return res.status(400).json({ error: 'Noto‘g‘ri so‘rov' });
-  if (!db.rsvp[guest]) {
-    if (Object.keys(db.rsvp).length >= LIMITS.rsvp) return res.status(507).json({ error: 'Joy qolmadi' });
-    db.rsvp[guest] = { at: Date.now() };
+  if (!s.rsvp[guest]) {
+    if (Object.keys(s.rsvp).length >= LIMITS.rsvp) return res.status(507).json({ error: 'Joy qolmadi' });
+    s.rsvp[guest] = { at: Date.now() };
     await saveDb();
   }
-  res.json(publicState(guest));
+  res.json(publicState(req.params.side, guest));
 });
 
-app.post('/api/tilaklar', rateLimit, async (req, res) => {
+app.post('/api/:side/tilaklar', rateLimit, async (req, res) => {
+  const s = db.sides[req.params.side];
   const body = req.body || {};
   const guest = String(body.guest || '');
   const name = clean(body.name, LIMITS.name);
   const text = clean(body.text, LIMITS.text);
   if (!GUEST_RE.test(guest)) return res.status(400).json({ error: 'Noto‘g‘ri so‘rov' });
   if (!name || !text) return res.status(400).json({ error: 'Ism va tilakni yozing' });
-
-  const existing = db.tilaklar.find(w => w.guest === guest);
-  if (existing) {
-    existing.name = name; existing.text = text; existing.at = Date.now();
-  } else {
-    if (db.tilaklar.length >= LIMITS.wishes) return res.status(507).json({ error: 'Joy qolmadi' });
-    db.tilaklar.push({ id: crypto.randomUUID(), guest, name, text, at: Date.now() });
+  const existing = s.tilaklar.find(w => w.guest === guest);
+  if (existing) { existing.name = name; existing.text = text; existing.at = Date.now(); }
+  else {
+    if (s.tilaklar.length >= LIMITS.wishes) return res.status(507).json({ error: 'Joy qolmadi' });
+    s.tilaklar.push({ id: crypto.randomUUID(), guest, name, text, at: Date.now() });
   }
   await saveDb();
-  res.json(publicState(guest));
+  res.json(publicState(req.params.side, guest));
 });
 
-// ---------- Admin (ADMIN_KEY o‘rnatilgan bo‘lsa) ----------
-app.get('/api/admin', requireAdmin, (req, res) => {
-  res.set('Cache-Control', 'no-store').json({
-    rsvpCount: Object.keys(db.rsvp).length,
-    views: Object.keys(db.viewers).length,
-    music: musicInfo(),
-    tilaklar: publicState(null).tilaklar
-  });
+// ----- Boshqaruv (admin) -----
+app.get('/api/admin/whoami', (req, res) => {
+  const role = roleOf(req);
+  if (!role) return res.status(401).json({ error: 'Kalit noto‘g‘ri' });
+  res.set('Cache-Control', 'no-store').json({ role, sides: role === 'super' ? SIDES : [role] });
 });
 
-// Musiqa (MP3) — faqat serverda saqlanadi, GitHub'ga chiqmaydi
-function musicInfo() {
-  try { const st = fs.statSync(MUSIC_FILE); return { size: st.size, at: st.mtimeMs }; } catch (e) { return null; }
-}
-function looksLikeMp3(buf) {
-  if (!buf || buf.length < 4) return false;
-  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true; // ID3
-  return buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0; // MPEG kadr
-}
-app.put('/api/admin/musiqa', requireAdmin,
-  express.raw({ type: () => true, limit: MUSIC_MAX }),
-  async (req, res) => {
-    if (!looksLikeMp3(req.body)) return res.status(400).json({ error: 'Bu MP3 fayl emas' });
-    await fsp.mkdir(DATA_DIR, { recursive: true });
-    const tmp = MUSIC_FILE + '.tmp';
-    await fsp.writeFile(tmp, req.body);
-    await fsp.rename(tmp, MUSIC_FILE);
-    res.json({ ok: true, music: musicInfo() });
-  });
-app.delete('/api/admin/musiqa', requireAdmin, async (req, res) => {
-  await fsp.rm(MUSIC_FILE, { force: true });
-  res.json({ ok: true, music: null });
+app.get('/api/admin/kalitlar', requireSuper, (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ ...db.keys });
 });
-app.get('/musiqa.mp3', (req, res) => {
-  if (!musicInfo()) return res.status(404).type('text').send('Musiqa yuklanmagan');
-  res.set('Cache-Control', 'no-cache');
-  res.sendFile(MUSIC_FILE, { headers: { 'Content-Type': 'audio/mpeg' } });
-});
-
-app.delete('/api/tilaklar/:id', requireAdmin, async (req, res) => {
-  const before = db.tilaklar.length;
-  db.tilaklar = db.tilaklar.filter(w => w.id !== req.params.id);
-  if (db.tilaklar.length === before) return res.status(404).json({ error: 'Tilak topilmadi' });
+app.post('/api/admin/kalitlar/:side', requireSuper, async (req, res) => {
+  db.keys[req.params.side] = newKey();
   await saveDb();
-  res.json({ ok: true });
+  res.json({ ...db.keys });
 });
 
-// ---------- Sahifa ----------
-const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-function origin(req) {
-  if (SITE_URL) return SITE_URL;
-  const host = String(req.get('host') || '');
-  return /^[a-z0-9.:-]+$/i.test(host) ? `${req.protocol}://${host}` : '';
+function adminView(side) {
+  const s = db.sides[side];
+  const m = s.media;
+  return {
+    side, name: SIDE_NAME[side],
+    settings: { ...s.settings },
+    media: resolvedMedia(side),
+    custom: { hero: Boolean(m.hero), kuyov: Boolean(m.kuyov), kelin: Boolean(m.kelin), album: m.album.slice() },
+    music: musicInfo(side),
+    rsvpCount: Object.keys(s.rsvp).length,
+    views: Object.keys(s.viewers).length,
+    tilaklar: publicState(side, null).tilaklar
+  };
 }
-function sendIndex(req, res) {
-  res.set('Cache-Control', 'no-cache').type('html').send(indexHtml.split('{{ORIGIN}}').join(origin(req)));
-}
-app.get(['/', '/index.html'], sendIndex);
+
+app.get('/api/admin/:side', requireSide, (req, res) => {
+  res.set('Cache-Control', 'no-store').json(adminView(req.params.side));
+});
+
+app.put('/api/admin/:side/settings', requireSide, async (req, res) => {
+  const { out, errors } = cleanSettings(req.body);
+  if (errors.length) return res.status(400).json({ error: errors.join('. ') });
+  db.sides[req.params.side].settings = out;
+  await saveDb();
+  res.json(adminView(req.params.side));
+});
+
+const rawBody = limit => express.raw({ type: () => true, limit });
+
+app.put('/api/admin/:side/rasm/:slot', requireSide, rawBody(IMG_MAX), async (req, res) => {
+  const { side, slot } = req.params;
+  if (!['hero', 'kuyov', 'kelin', 'album'].includes(slot)) return res.status(404).json({ error: 'Topilmadi' });
+  const ext = imageExt(req.body);
+  if (!ext) return res.status(400).json({ error: 'Bu rasm emas (JPG, PNG yoki WebP bo‘lishi kerak)' });
+  const m = db.sides[side].media;
+  if (slot === 'album' && m.album.length >= LIMITS.album) return res.status(400).json({ error: `Albomda ${LIMITS.album} tagacha rasm bo‘ladi` });
+  const name = `${slot}-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}.${ext}`;
+  await writeAtomic(path.join(MEDIA_DIR, side, name), req.body);
+  if (slot === 'album') m.album.push(name);
+  else { const old = m[slot]; m[slot] = name; await removeMedia(side, old); }
+  await saveDb();
+  res.json(adminView(side));
+});
+
+app.delete('/api/admin/:side/rasm/:slot', requireSide, async (req, res) => {
+  const { side, slot } = req.params;
+  if (!['hero', 'kuyov', 'kelin'].includes(slot)) return res.status(404).json({ error: 'Topilmadi' });
+  const m = db.sides[side].media;
+  const old = m[slot]; m[slot] = null;
+  await removeMedia(side, old);
+  await saveDb();
+  res.json(adminView(side));
+});
+
+app.delete('/api/admin/:side/album/:file', requireSide, async (req, res) => {
+  const { side, file } = req.params;
+  const m = db.sides[side].media;
+  if (!m.album.includes(file)) return res.status(404).json({ error: 'Rasm topilmadi' });
+  m.album = m.album.filter(f => f !== file);
+  await removeMedia(side, file);
+  await saveDb();
+  res.json(adminView(side));
+});
+
+app.put('/api/admin/:side/musiqa', requireSide, rawBody(MUSIC_MAX), async (req, res) => {
+  if (!looksLikeMp3(req.body)) return res.status(400).json({ error: 'Bu MP3 fayl emas' });
+  await writeAtomic(musicPath(req.params.side), req.body);
+  res.json(adminView(req.params.side));
+});
+app.delete('/api/admin/:side/musiqa', requireSide, async (req, res) => {
+  await fsp.rm(musicPath(req.params.side), { force: true });
+  res.json(adminView(req.params.side));
+});
+
+app.delete('/api/admin/:side/tilaklar/:id', requireSide, async (req, res) => {
+  const s = db.sides[req.params.side];
+  const before = s.tilaklar.length;
+  s.tilaklar = s.tilaklar.filter(w => w.id !== req.params.id);
+  if (s.tilaklar.length === before) return res.status(404).json({ error: 'Tilak topilmadi' });
+  await saveDb();
+  res.json(adminView(req.params.side));
+});
+
+// ----- Fayllar -----
+app.get('/media/:side/:file', (req, res) => {
+  const { side, file } = req.params;
+  if (!FILE_RE.test(file)) return res.status(404).end();
+  res.sendFile(path.join(MEDIA_DIR, side, file), { maxAge: '30d', immutable: true }, err => { if (err && !res.headersSent) res.status(404).end(); });
+});
+app.get('/musiqa/:file', (req, res) => {
+  const m = /^(kuyov|kelin)\.mp3$/.exec(req.params.file);
+  if (!m || !musicInfo(m[1])) return res.status(404).type('text').send('Musiqa yuklanmagan');
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(musicPath(m[1]), { headers: { 'Content-Type': 'audio/mpeg' } });
+});
+
+// ----- Sahifalar -----
+const html = res => res.set('Cache-Control', 'no-cache').type('html');
+app.get('/', (req, res) => html(res).send(renderChooser(req)));
+app.get('/:side(kuyov|kelin)', (req, res) => html(res).send(renderSide(req, req.params.side)));
+app.get(['/index.html', '/tanlash.html'], (req, res) => res.redirect(301, '/'));
 app.get(['/admin', '/admin/'], (req, res) => {
   res.set('Cache-Control', 'no-cache').set('X-Robots-Tag', 'noindex').sendFile(path.join(PUBLIC_DIR, 'admin.html'));
 });
@@ -247,14 +507,9 @@ app.use(express.static(PUBLIC_DIR, { index: false, maxAge: '1h' }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi' }));
 app.use((req, res) => res.status(404).type('text').send('Sahifa topilmadi'));
 
-// Noto‘g‘ri JSON va boshqa xatolar
 app.use((err, req, res, next) => {
-  if (err && err.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'Fayl juda katta (30 MB gacha)' });
-  }
-  if (err && err.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Noto‘g‘ri so‘rov' });
-  }
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'Fayl juda katta' });
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Noto‘g‘ri so‘rov' });
   console.error(err);
   res.status(500).json({ error: 'Server xatosi' });
 });

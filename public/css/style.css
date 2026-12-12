@@ -41,7 +41,7 @@ button{font:inherit;color:inherit}
 .door{position:absolute;top:0;bottom:0;width:50.4%;overflow:hidden;backface-visibility:hidden;transition:transform 1.6s cubic-bezier(.66,0,.22,1)}
 .door.l{left:0;transform-origin:0 50%}
 .door.r{right:0;transform-origin:100% 50%}
-.door .img{position:absolute;top:0;bottom:0;width:198.4%;background:linear-gradient(180deg,#04060de0,#04060d9c 42%,#04060df2),url(/images/juftlik.jpg) center 28%/cover}
+.door .img{position:absolute;top:0;bottom:0;width:198.4%;background:linear-gradient(180deg,#04060de0,#04060d9c 42%,#04060df2),var(--hero,none) center 28%/cover #04060d}
 .door.l .img{left:0}.door.r .img{right:0}
 .door::after{content:"";position:absolute;top:0;bottom:0;width:2px;background:linear-gradient(180deg,#0000,#d9b54a 30%,#f3dc8c 50%,#d9b54a 70%,#0000);opacity:0;transition:opacity .4s}
 .door.l::after{right:0}.door.r::after{left:0}
@@ -190,6 +190,7 @@ button{font:inherit;color:inherit}
 .med{width:clamp(130px,40vw,160px);aspect-ratio:1;margin:0 auto;border-radius:50%;border:4px solid var(--gold);box-shadow:0 0 0 5px #d9b54a26,0 0 30px #d9b54a33,0 12px 30px #0009;overflow:hidden;background:#0b1535}
 .med img{display:block;width:100%;height:100%;object-fit:cover}
 .who{font:400 clamp(24px,6.4vw,28px) "Playfair Display",Georgia,serif;color:#fff;margin:12px 0 0}
+.egalar{font:italic 500 clamp(19px,5.2vw,22px)/1.45 "Cormorant Garamond",Georgia,serif;color:#f1ead6;margin:4px auto 6px;max-width:24em}
 
 /* ---------- Fotoalbom ---------- */
 .album .scr{margin-bottom:22px}

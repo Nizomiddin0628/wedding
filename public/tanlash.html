@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="To‘y taklifnomasi: kuyov tomoni va kelin tomoni.">
+<meta name="theme-color" content="#04060d">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:image" content="{{OG_IMAGE}}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Great+Vibes&family=Jost:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--gold:#d9b54a;--gold2:#f3dc8c;--ink:#f4eedd;--mute:#aab2cc;--line:rgba(217,181,74,.38)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;display:grid;place-items:center;color:var(--ink);font:17px/1.55 "Jost",system-ui,sans-serif;padding:32px 18px;
+  background:radial-gradient(1px 1px at 22px 34px,#fff9 50%,#0000 52%) 0 0/190px 210px,radial-gradient(1.5px 1.5px at 130px 90px,#ffe7a6aa 50%,#0000 52%) 0 0/190px 210px,linear-gradient(165deg,#18295a,#0a1430 45%,#050a1a)}
+main{width:min(520px,100%);text-align:center}
+.mono{font:700 clamp(54px,15vw,76px)/1 "Cinzel Decorative",Georgia,serif;margin:0 0 10px;background:linear-gradient(180deg,#fff0b8,#d9b54a 55%,#9c7318);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono i{font-style:normal;font-size:.55em;vertical-align:.2em;padding:0 .12em}
+h1{font:400 clamp(36px,10vw,46px)/1.2 "Great Vibes",cursive;color:var(--gold2);margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 26px}
+.cards{display:grid;gap:16px}
+.card{display:grid;gap:4px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:22px;background:#ffffff0a;padding:22px 20px;box-shadow:0 14px 34px #0007;transition:transform .2s,border-color .2s,background .2s}
+.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:var(--gold);background:#d9b54a14;outline:none}
+.who{font:600 12px "Jost";letter-spacing:.28em;text-transform:uppercase;color:var(--gold)}
+.nm{font:400 clamp(26px,7vw,32px)/1.2 "Playfair Display",Georgia,serif;color:#fff}
+.ev{color:#e9e2cc}
+.pl{color:var(--mute);font-size:15px}
+.go{margin-top:8px;font:600 14px "Jost";letter-spacing:.12em;text-transform:uppercase;color:var(--gold2)}
+</style>
+</head>
+<body>
+<main>
+  <p class="mono" aria-hidden="true">{{I1}}<i>&amp;</i>{{I2}}</p>
+  <h1>Taklifnoma</h1>
+  <p class="sub">Qaysi tomon taklifnomasini ochmoqchisiz?</p>
+  <div class="cards">
+    {{{CARDS}}}
+  </div>
+</main>
+</body>
+</html>

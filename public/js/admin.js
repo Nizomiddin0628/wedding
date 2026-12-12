@@ -1,113 +1,279 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let key = '';
+  const NAMES = { kuyov: 'Kuyov tomoni', kelin: 'Kelin tomoni' };
+  const FIELDS = ['kuyov', 'kelin', 'tadbir', 'sana', 'soat', 'toyxona', 'manzil', 'xarita', 'taklif', 'egalar'];
+  let key = '', role = null, sides = [], side = 'kuyov';
   try { key = sessionStorage.getItem('tk_admin') || ''; } catch (e) {}
 
+  // ---------- So‘rovlar ----------
   async function call(method, path, body, type) {
-    const res = await fetch('/api' + path, {
+    const res = await fetch('/api/admin' + path, {
       method,
       headers: Object.assign({ 'x-admin-key': key }, type ? { 'Content-Type': type } : {}),
-      body,
-      cache: 'no-store'
+      body, cache: 'no-store'
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { const e = new Error(data.error || 'Xato'); e.status = res.status; throw e; }
     return data;
   }
-
-  const fmtSize = b => (b / 1024 / 1024).toFixed(1) + ' MB';
-  const fmtDate = t => new Date(t).toLocaleString('uz-UZ');
-
-  function showMusic(m) {
-    const p = $('mplay');
-    if (m) {
-      $('mstate').textContent = `Yuklangan: ${fmtSize(m.size)}, ${fmtDate(m.at)}. Mehmon taklifnomani ochganda shu musiqa chalinadi.`;
-      p.src = '/musiqa.mp3?v=' + Math.round(m.at); p.hidden = false; $('mdel').hidden = false;
-    } else {
-      $('mstate').textContent = 'MP3 hali yuklanmagan, shuning uchun saytda musiqa chalinmaydi. Pastdagi tugma orqali MP3 faylni tanlang.';
-      p.removeAttribute('src'); p.hidden = true; $('mdel').hidden = true;
-    }
+  const json = (method, path, obj) => call(method, path, JSON.stringify(obj), 'application/json');
+  function upload(path, blob, type, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', '/api/admin' + path);
+      xhr.setRequestHeader('x-admin-key', key);
+      xhr.setRequestHeader('Content-Type', type);
+      if (onProgress) xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        let d = {}; try { d = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status === 200) resolve(d); else reject(new Error(d.error || ('Xato ' + xhr.status)));
+      };
+      xhr.onerror = () => reject(new Error('Tarmoq xatosi'));
+      xhr.send(blob);
+    });
   }
 
-  function render(d) {
-    $('sr').textContent = String(d.rsvpCount || 0);
-    $('sv').textContent = String(d.views || 0);
-    showMusic(d.music);
-    const ul = $('wl');
-    const items = (d.tilaklar || []).map(w => {
-      const li = document.createElement('li');
-      const box = document.createElement('div');
-      const n = document.createElement('p'); n.className = 'n'; n.textContent = w.name || 'Mehmon';
-      const t = document.createElement('p'); t.textContent = w.text || '';
-      const dt = document.createElement('p'); dt.className = 'd'; dt.textContent = fmtDate(w.at);
-      box.append(n, t, dt);
-      const del = document.createElement('button');
-      del.className = 'danger'; del.type = 'button'; del.textContent = 'O‘chirish';
-      del.addEventListener('click', async () => {
-        if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Rostdan o‘chirilsinmi?'; return; }
-        del.disabled = true;
-        try { await call('DELETE', '/tilaklar/' + encodeURIComponent(w.id)); refresh(); }
-        catch (e) { del.disabled = false; del.textContent = 'Xato: ' + e.message; }
+  // Telefondagi katta rasmni yuklashdan oldin kichraytiramiz
+  async function shrink(file, max) {
+    if (!/^image\//.test(file.type)) throw new Error('Rasm fayl tanlang');
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      src = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i); i.onerror = () => rej(new Error('Rasmni o‘qib bo‘lmadi'));
+        i.src = URL.createObjectURL(file);
+      });
+    }
+    const w = src.width, h = src.height, k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Rasmni tayyorlab bo‘lmadi'))), 'image/jpeg', 0.86));
+  }
+
+  const msg = (id, text, bad) => { const e = $(id); e.textContent = text || ''; e.classList.toggle('bad', Boolean(bad)); };
+  const fmtSize = b => (b / 1024 / 1024).toFixed(1) + ' MB';
+  const fmtDate = t => new Date(t).toLocaleString('uz-UZ');
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  function confirmBtn(btn, label, action) {
+    btn.addEventListener('click', async () => {
+      if (btn.dataset.sure !== '1') {
+        btn.dataset.sure = '1'; btn.textContent = 'Rostdanmi?';
+        setTimeout(() => { if (btn.dataset.sure === '1') { btn.dataset.sure = ''; btn.textContent = label; } }, 4000);
+        return;
+      }
+      btn.disabled = true;
+      try { await action(); } finally { btn.disabled = false; btn.dataset.sure = ''; btn.textContent = label; }
+    });
+  }
+
+  // ---------- Chizish ----------
+  function renderTabs() {
+    const t = $('tabs');
+    t.hidden = sides.length < 2;
+    t.replaceChildren(...sides.map(s => {
+      const b = el('button', '', NAMES[s]);
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(s === side));
+      b.addEventListener('click', () => { if (s !== side) { side = s; renderTabs(); load(); } });
+      return b;
+    }));
+  }
+
+  const SLOTS = [
+    ['hero', 'Bosh rasm', 1600, false],
+    ['kuyov', 'Kuyov rasmi', 900, true],
+    ['kelin', 'Kelin rasmi', 900, true]
+  ];
+
+  function render(v) {
+    $('pname').textContent = v.name;
+    $('glink').textContent = location.origin + '/' + v.side;
+    $('gopen').href = '/' + v.side;
+    $('sr').textContent = String(v.rsvpCount || 0);
+    $('sv').textContent = String(v.views || 0);
+
+    // Sozlamalar
+    const f = $('sf');
+    FIELDS.forEach(k => { const i = f.elements[k]; if (i) i.value = v.settings[k] || ''; });
+
+    // Rasm o‘rinlari
+    $('slots').replaceChildren(...SLOTS.map(([slot, title, max, round]) => {
+      const box = el('div', 'slot' + (round ? ' round' : ''));
+      const img = el('img'); img.src = v.media[slot]; img.alt = title; img.loading = 'lazy';
+      const row = el('div', 'row');
+      const id = 'up-' + slot;
+      const lab = el('label', 'btn', 'Almashtirish'); lab.htmlFor = id;
+      const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = id; inp.hidden = true;
+      inp.addEventListener('change', async () => {
+        const file = inp.files[0]; inp.value = '';
+        if (!file) return;
+        msg('rmsg', `${title} yuklanmoqda…`);
+        try { const blob = await shrink(file, max); render(await upload(`/${side}/rasm/${slot}`, blob, 'image/jpeg')); msg('rmsg', `${title} yangilandi.`); }
+        catch (e) { msg('rmsg', 'Xato: ' + e.message, true); }
+      });
+      row.append(lab, inp);
+      if (v.custom[slot]) {
+        const reset = el('button', 'ghost', 'Standart'); reset.type = 'button';
+        confirmBtn(reset, 'Standart', async () => {
+          try { render(await call('DELETE', `/${side}/rasm/${slot}`)); msg('rmsg', `${title}: standart rasm qaytarildi.`); }
+          catch (e) { msg('rmsg', 'Xato: ' + e.message, true); }
+        });
+        row.append(reset);
+      }
+      box.append(img, el('p', '', title), el('span', 'tag', v.custom[slot] ? 'O‘zingiz yuklagan' : 'Standart rasm'), row);
+      return box;
+    }));
+
+    // Albom
+    const custom = v.custom.album || [];
+    $('ahint').textContent = custom.length
+      ? `${custom.length} ta rasm (12 tagacha). Keragini × bilan o‘chiring.`
+      : 'Hozir standart rasmlar turibdi. O‘zingiznikini qo‘shsangiz, ular o‘rniga sizning rasmlaringiz chiqadi.';
+    $('album').replaceChildren(...v.media.album.map((u, i) => {
+      const fig = el('figure');
+      const img = el('img'); img.src = u; img.alt = 'Albom rasmi ' + (i + 1); img.loading = 'lazy';
+      fig.append(img);
+      if (custom.length) {
+        const file = custom[i];
+        const del = el('button', '', '×'); del.type = 'button'; del.setAttribute('aria-label', 'Rasmni o‘chirish');
+        del.addEventListener('click', async () => {
+          if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = '?'; setTimeout(() => { del.dataset.sure = ''; del.textContent = '×'; }, 3000); return; }
+          try { render(await call('DELETE', `/${side}/album/${encodeURIComponent(file)}`)); msg('rmsg', 'Rasm o‘chirildi.'); }
+          catch (e) { msg('rmsg', 'Xato: ' + e.message, true); }
+        });
+        fig.append(del);
+      } else fig.append(el('span', 'def', 'standart'));
+      return fig;
+    }));
+
+    // Musiqa
+    const p = $('mplay');
+    if (v.music) {
+      $('mstate').textContent = `Yuklangan: ${fmtSize(v.music.size)}, ${fmtDate(v.music.at)}. Mehmon ekranga birinchi tekkanda chalinadi.`;
+      p.src = `/musiqa/${v.side}.mp3?v=${Math.round(v.music.at)}`; p.hidden = false; $('mdel').hidden = false;
+    } else {
+      $('mstate').textContent = 'MP3 hali yuklanmagan, shuning uchun bu tomonda musiqa chalinmaydi.';
+      p.removeAttribute('src'); p.hidden = true; $('mdel').hidden = true;
+    }
+
+    // Tilaklar
+    const items = (v.tilaklar || []).map(w => {
+      const li = el('li');
+      const box = el('div');
+      box.append(el('p', 'n', w.name || 'Mehmon'), el('p', '', w.text || ''), el('p', 'd', fmtDate(w.at)));
+      const del = el('button', 'danger', 'O‘chirish'); del.type = 'button';
+      confirmBtn(del, 'O‘chirish', async () => {
+        try { render(await call('DELETE', `/${side}/tilaklar/${encodeURIComponent(w.id)}`)); } catch (e) { msg('smsg', 'Xato: ' + e.message, true); }
       });
       li.append(box, del);
       return li;
     });
-    ul.replaceChildren(...items);
+    $('wl').replaceChildren(...items);
     $('wempty').hidden = items.length > 0;
   }
 
-  async function refresh() {
+  async function renderKeys() {
+    if (role !== 'super') { $('keys').hidden = true; return; }
+    $('keys').hidden = false;
+    $('alink').textContent = location.origin + '/admin';
     try {
-      render(await call('GET', '/admin'));
+      const k = await call('GET', '/kalitlar');
+      $('klist').replaceChildren(...['kuyov', 'kelin'].map(s => {
+        const box = el('div', 'k');
+        const t = el('p'); t.style.margin = '0 0 6px'; t.append(el('b', '', NAMES[s]));
+        const line = el('div', 'link');
+        const code = el('code', '', k[s] || '');
+        const copy = el('button', 'ghost', 'Nusxalash'); copy.type = 'button';
+        copy.addEventListener('click', () => copyText(k[s], copy));
+        const regen = el('button', 'ghost', 'Yangi kalit'); regen.type = 'button';
+        confirmBtn(regen, 'Yangi kalit', async () => { await call('POST', '/kalitlar/' + s); renderKeys(); });
+        line.append(code, copy, regen);
+        box.append(t, line);
+        return box;
+      }));
+    } catch (e) { $('klist').textContent = 'Kalitlarni olib bo‘lmadi: ' + e.message; }
+  }
+
+  async function copyText(text, btn) {
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; } } catch (e) {}
+    if (!ok) {
+      const ta = el('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+    const old = btn.textContent; btn.textContent = ok ? 'Nusxalandi' : 'Qo‘lda nusxalang'; setTimeout(() => { btn.textContent = old; }, 1800);
+  }
+
+  async function load() {
+    try { render(await call('GET', '/' + side)); msg('smsg', ''); msg('rmsg', ''); msg('mmsg', ''); }
+    catch (e) { msg('smsg', 'Xato: ' + e.message, true); }
+  }
+
+  async function login() {
+    try {
+      const w = await call('GET', '/whoami');
+      role = w.role; sides = w.sides; side = sides.includes(side) ? side : sides[0];
+      $('who').textContent = role === 'super' ? 'Asosiy admin: ikkala tomonni boshqarasiz.' : NAMES[role] + ' boshqaruvi.';
       $('login').hidden = true; $('panel').hidden = false;
+      renderTabs(); await load(); renderKeys();
     } catch (e) {
       $('login').hidden = false; $('panel').hidden = true;
-      $('lmsg').textContent = e.status === 401 ? 'Kalit noto‘g‘ri.' : e.status === 404 ? 'Serverda ADMIN_KEY o‘rnatilmagan.' : 'Xato: ' + e.message;
+      msg('lmsg', e.status === 401 ? 'Kalit noto‘g‘ri.' : 'Xato: ' + e.message, true);
     }
   }
 
+  // ---------- Hodisalar ----------
   $('lf').addEventListener('submit', e => {
     e.preventDefault();
     key = $('key').value.trim();
     try { sessionStorage.setItem('tk_admin', key); } catch (err) {}
-    $('lmsg').textContent = 'Tekshirilmoqda…';
-    refresh();
+    msg('lmsg', 'Tekshirilmoqda…');
+    login();
   });
   $('out').addEventListener('click', () => {
-    key = ''; try { sessionStorage.removeItem('tk_admin'); } catch (e) {}
-    $('panel').hidden = true; $('login').hidden = false; $('key').value = ''; $('lmsg').textContent = '';
+    key = ''; role = null; try { sessionStorage.removeItem('tk_admin'); } catch (e) {}
+    $('panel').hidden = true; $('login').hidden = false; $('key').value = ''; msg('lmsg', '');
+  });
+  $('gcopy').addEventListener('click', () => copyText($('glink').textContent, $('gcopy')));
+
+  $('sf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = $('sf'), body = {};
+    FIELDS.forEach(k => { body[k] = (f.elements[k].value || '').trim(); });
+    $('ssave').disabled = true; msg('smsg', 'Saqlanmoqda…');
+    try { render(await json('PUT', `/${side}/settings`, body)); msg('smsg', 'Saqlandi! Sayt yangilandi.'); }
+    catch (err) { msg('smsg', 'Xato: ' + err.message, true); }
+    $('ssave').disabled = false;
   });
 
-  // MP3 yuklash (yuklanish jarayoni ko‘rinadi)
-  $('mfile').addEventListener('change', () => {
-    const f = $('mfile').files[0];
-    $('mfile').value = '';
+  $('afile').addEventListener('change', async () => {
+    const files = Array.from($('afile').files); $('afile').value = '';
+    for (let i = 0; i < files.length; i++) {
+      msg('rmsg', `Albomga yuklanmoqda: ${i + 1} / ${files.length}…`);
+      try { render(await upload(`/${side}/rasm/album`, await shrink(files[i], 1400), 'image/jpeg')); }
+      catch (e) { msg('rmsg', 'Xato: ' + e.message, true); return; }
+    }
+    if (files.length) msg('rmsg', 'Albom yangilandi.');
+  });
+
+  $('mfile').addEventListener('change', async () => {
+    const f = $('mfile').files[0]; $('mfile').value = '';
     if (!f) return;
-    if (f.size > 30 * 1024 * 1024) { $('mmsg').textContent = 'Fayl juda katta: 30 MB gacha bo‘lishi kerak.'; return; }
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', '/api/admin/musiqa');
-    xhr.setRequestHeader('x-admin-key', key);
-    xhr.setRequestHeader('Content-Type', 'audio/mpeg');
+    if (f.size > 30 * 1024 * 1024) { msg('mmsg', 'Fayl juda katta: 30 MB gacha bo‘lishi kerak.', true); return; }
     $('mbar').hidden = false; $('mprog').style.width = '0';
-    $('mmsg').textContent = `Yuklanmoqda: ${f.name}`;
-    xhr.upload.onprogress = e => { if (e.lengthComputable) $('mprog').style.width = (e.loaded / e.total * 100).toFixed(0) + '%'; };
-    xhr.onload = () => {
-      let d = {}; try { d = JSON.parse(xhr.responseText); } catch (e) {}
-      $('mbar').hidden = true;
-      if (xhr.status === 200) { $('mmsg').textContent = 'Musiqa yuklandi!'; showMusic(d.music); }
-      else $('mmsg').textContent = 'Xato: ' + (d.error || xhr.status);
-    };
-    xhr.onerror = () => { $('mbar').hidden = true; $('mmsg').textContent = 'Tarmoq xatosi, qayta urinib ko‘ring.'; };
-    xhr.send(f);
+    msg('mmsg', `Yuklanmoqda: ${f.name}`);
+    try { render(await upload(`/${side}/musiqa`, f, 'audio/mpeg', p => { $('mprog').style.width = (p * 100).toFixed(0) + '%'; })); msg('mmsg', 'Musiqa yuklandi!'); }
+    catch (e) { msg('mmsg', 'Xato: ' + e.message, true); }
+    $('mbar').hidden = true;
   });
-  $('mdel').addEventListener('click', async () => {
-    const b = $('mdel');
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Rostdan o‘chirilsinmi?'; return; }
-    b.dataset.sure = ''; b.textContent = 'Musiqani o‘chirish';
-    try { const d = await call('DELETE', '/admin/musiqa'); showMusic(d.music); $('mmsg').textContent = 'Musiqa o‘chirildi.'; }
-    catch (e) { $('mmsg').textContent = 'Xato: ' + e.message; }
+  confirmBtn($('mdel'), 'Musiqani o‘chirish', async () => {
+    try { render(await call('DELETE', `/${side}/musiqa`)); msg('mmsg', 'Musiqa o‘chirildi.'); }
+    catch (e) { msg('mmsg', 'Xato: ' + e.message, true); }
   });
 
-  if (key) refresh();
+  if (key) login();
 })();

@@ -1,6 +1,6 @@
 'use strict';
 
-// Tezkor tekshiruv: serverni vaqtinchalik papka bilan ishga tushirib, asosiy API'larni sinaydi.
+// Tezkor tekshiruv: serverni vaqtinchalik papka bilan ishga tushirib, ikkala tomonni sinaydi.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -10,21 +10,35 @@ const assert = require('assert');
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'taklifnoma-'));
 const BASE = `http://127.0.0.1:${PORT}`;
+const SUPER = 'test-kalit';
+
+// Eski (bitta tomonli) ma'lumot: yangi versiya uni kuyov tomoniga ko‘chirishi kerak
+fs.writeFileSync(path.join(DATA_DIR, 'db.json'), JSON.stringify({
+  rsvp: { 'eski-mehmon-01': { at: 1 } },
+  tilaklar: [{ id: 'w1', guest: 'eski-mehmon-02', name: 'Eski', text: 'Eski tilak', at: 2 }],
+  viewers: { 'eski-mehmon-01': 1 }
+}));
+const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(4096, 7)]);
+fs.writeFileSync(path.join(DATA_DIR, 'musiqa.mp3'), MP3);
 
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR, ADMIN_KEY: 'test-kalit' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR, ADMIN_KEY: SUPER },
   stdio: ['ignore', 'pipe', 'inherit']
 });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const json = async (method, p, body, headers = {}) => {
+const req = async (method, p, body, headers = {}) => {
+  const isBuf = Buffer.isBuffer(body);
   const res = await fetch(BASE + p, {
     method,
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
-    body: body ? JSON.stringify(body) : undefined
+    headers: { ...(body && !isBuf ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: body ? (isBuf ? body : JSON.stringify(body)) : undefined
   });
-  return { status: res.status, data: await res.json().catch(() => null) };
+  const text = await res.text();
+  let data = null; try { data = JSON.parse(text); } catch (e) {}
+  return { status: res.status, data, text, headers: res.headers };
 };
+const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, body, { 'x-admin-key': key, ...(extra || {}) });
 
 (async () => {
   for (let i = 0; i < 50; i++) {
@@ -32,70 +46,122 @@ const json = async (method, p, body, headers = {}) => {
     await wait(100);
   }
 
-  const page = await fetch(BASE + '/');
-  const html = await page.text();
-  assert.strictEqual(page.status, 200);
-  assert.ok(html.includes('Ulug‘bek'), 'sahifada ism bor');
-  assert.ok(!html.includes('{{ORIGIN}}'), 'ORIGIN almashtirildi');
-  assert.ok(page.headers.get('content-security-policy'), 'CSP bor');
+  // ----- Sahifalar -----
+  let r = await req('GET', '/');
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.text.includes('href="/kuyov"') && r.text.includes('href="/kelin"'), 'tanlash sahifasida ikkala tomon bor');
 
-  for (const f of ['/css/style.css', '/js/app.js', '/js/config.js', '/js/admin.js', '/images/juftlik.jpg', '/images/album-1.jpg', '/favicon.svg', '/admin']) {
+  r = await req('GET', '/kuyov');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.text.includes('{{'), 'shablon to‘liq to‘ldirilgan');
+  assert.ok(r.text.includes('Ulug‘bek <i>&amp;</i><br>Zarnigor'), 'kuyov tomonida kuyov birinchi');
+  assert.ok(r.text.includes('"music":true'), 'eski musiqa kuyov tomoniga ko‘chdi');
+  assert.ok(r.headers.get('content-security-policy').includes("frame-src 'none'"));
+
+  r = await req('GET', '/kelin');
+  assert.ok(r.text.includes('Zarnigor <i>&amp;</i><br>Ulug‘bek'), 'kelin tomonida kelin birinchi');
+  assert.ok(r.text.includes('"side":"kelin"'));
+
+  for (const f of ['/css/style.css', '/js/app.js', '/js/admin.js', '/images/juftlik.jpg', '/images/kapalak.svg', '/favicon.svg', '/admin']) {
     assert.strictEqual((await fetch(BASE + f)).status, 200, f);
   }
+  assert.strictEqual((await req('GET', '/boshqa')).status, 404);
 
-  const g1 = 'mehmon-0001-test', g2 = 'mehmon-0002-test';
-  let r = await json('GET', `/api/state?guest=${g1}`);
-  assert.deepStrictEqual([r.data.rsvpCount, r.data.going, r.data.tilaklar.length], [0, false, 0]);
+  // ----- Eski ma'lumot kuyov tomoniga ko‘chgan -----
+  r = await req('GET', '/api/kuyov/state');
+  assert.deepStrictEqual([r.data.rsvpCount, r.data.views, r.data.tilaklar.length], [1, 1, 1]);
+  r = await req('GET', '/api/kelin/state');
+  assert.deepStrictEqual([r.data.rsvpCount, r.data.views, r.data.tilaklar.length], [0, 0, 0], 'kelin tomoni bo‘sh boshlanadi');
 
-  r = await json('POST', '/api/rsvp', { guest: g1 });
+  // ----- Mehmonlar, tilaklar, ko‘rishlar tomonlarga alohida -----
+  const g = 'mehmon-0001-test';
+  r = await req('POST', '/api/kelin/rsvp', { guest: g });
   assert.strictEqual(r.data.rsvpCount, 1); assert.strictEqual(r.data.going, true);
-  r = await json('POST', '/api/rsvp', { guest: g1 });
-  assert.strictEqual(r.data.rsvpCount, 1, 'takroriy javob sanalmaydi');
-  r = await json('POST', '/api/rsvp', { guest: 'x' });
-  assert.strictEqual(r.status, 400);
-
-  r = await json('POST', '/api/tilaklar', { guest: g2, name: 'Aziz', text: 'Baxtli bo‘linglar! <b>' });
-  assert.strictEqual(r.status, 200); assert.strictEqual(r.data.tilaklar.length, 1);
-  r = await json('POST', '/api/tilaklar', { guest: g2, name: 'Aziz', text: 'Yangilangan tilak' });
+  r = await req('GET', `/api/kuyov/state?guest=${g}`);
+  assert.strictEqual(r.data.going, false, 'kelin tomonidagi javob kuyov tomoniga o‘tmaydi');
+  r = await req('POST', '/api/kelin/tilaklar', { guest: g, name: 'Aziz', text: 'Baxtli bo‘linglar! <b>' });
+  assert.strictEqual(r.data.tilaklar.length, 1);
+  r = await req('POST', '/api/kelin/tilaklar', { guest: g, name: 'Aziz', text: 'Yangilangan' });
   assert.strictEqual(r.data.tilaklar.length, 1, 'bitta mehmon — bitta tilak');
-  assert.strictEqual(r.data.myWish.text, 'Yangilangan tilak');
   assert.ok(!('guest' in r.data.tilaklar[0]), 'mehmon identifikatori oshkor qilinmaydi');
-  r = await json('POST', '/api/tilaklar', { guest: g2, name: '', text: 'x' });
-  assert.strictEqual(r.status, 400);
+  assert.strictEqual((await req('GET', '/api/kuyov/state')).data.tilaklar.length, 1, 'kuyov tilaklari o‘zgarmadi');
+  r = await req('POST', '/api/kelin/view', { guest: g }); assert.strictEqual(r.data.views, 1);
+  r = await req('POST', '/api/kelin/view', { guest: g }); assert.strictEqual(r.data.views, 1);
+  assert.strictEqual((await req('POST', '/api/kelin/rsvp', { guest: 'x' })).status, 400);
+  assert.strictEqual((await req('GET', '/api/boshqa/state')).status, 404);
 
-  r = await json('GET', '/api/admin');
-  assert.strictEqual(r.status, 401);
-  r = await json('GET', '/api/admin', null, { 'x-admin-key': 'test-kalit' });
+  // ----- Kalitlar va huquqlar -----
+  assert.strictEqual((await admin('xato', 'GET', '/whoami')).status, 401);
+  r = await admin(SUPER, 'GET', '/whoami');
+  assert.deepStrictEqual(r.data, { role: 'super', sides: ['kuyov', 'kelin'] });
+  const keys = (await admin(SUPER, 'GET', '/kalitlar')).data;
+  assert.ok(keys.kuyov && keys.kelin && keys.kuyov !== keys.kelin);
+  r = await admin(keys.kelin, 'GET', '/whoami');
+  assert.deepStrictEqual(r.data, { role: 'kelin', sides: ['kelin'] });
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kuyov')).status, 403, 'kelin kaliti kuyov tomoniga kira olmaydi');
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kalitlar')).status, 403);
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).status, 200);
+
+  // ----- Sozlamalar -----
+  const base = (await admin(keys.kelin, 'GET', '/kelin')).data.settings;
+  r = await admin(keys.kelin, 'PUT', '/kelin/settings', { ...base, sana: '2026-02-30' });
+  assert.strictEqual(r.status, 400, 'noto‘g‘ri sana rad etiladi');
+  r = await admin(keys.kelin, 'PUT', '/kelin/settings', { ...base, xarita: 'javascript:alert(1)' });
+  assert.strictEqual(r.status, 400, 'xavfli havola rad etiladi');
+  r = await admin(keys.kelin, 'PUT', '/kelin/settings', { ...base, toyxona: 'Guliston <to‘yxonasi>', tadbir: 'Kelin to‘yi', soat: '18:00', egalar: 'Karimovlar oilasi' });
   assert.strictEqual(r.status, 200);
-  const id = r.data.tilaklar[0].id;
-  r = await json('DELETE', `/api/tilaklar/${id}`, null, { 'x-admin-key': 'test-kalit' });
-  assert.strictEqual(r.status, 200);
+  r = await req('GET', '/kelin');
+  assert.ok(r.text.includes('Guliston &lt;to‘yxonasi&gt;'), 'matn xavfsiz chiqariladi');
+  assert.ok(r.text.includes('Kelin to‘yi taklifnomasi') && r.text.includes('soat 18:00') && r.text.includes('Karimovlar oilasi'));
+  assert.ok((await req('GET', '/kuyov')).text.includes('Yakkasaroy to‘yxonasi'), 'kuyov tomoni o‘zgarmadi');
 
-  // Ko‘rishlar soni
-  r = await json('POST', '/api/view', { guest: g1 });
-  assert.strictEqual(r.data.views, 1);
-  r = await json('POST', '/api/view', { guest: g1 });
-  assert.strictEqual(r.data.views, 1, 'bitta mehmon bir marta sanaladi');
+  // ----- Rasmlar -----
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 1)]);
+  assert.strictEqual((await admin(keys.kelin, 'PUT', '/kelin/rasm/hero', Buffer.from('<html>salom</html>'), { 'Content-Type': 'image/jpeg' })).status, 400);
+  r = await admin(keys.kelin, 'PUT', '/kelin/rasm/hero', JPG, { 'Content-Type': 'image/jpeg' });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.data.custom.hero, true);
+  const heroUrl = r.data.media.hero;
+  assert.ok(heroUrl.startsWith('/media/kelin/hero-'));
+  assert.strictEqual((await fetch(BASE + heroUrl)).status, 200);
+  assert.ok((await req('GET', '/kelin')).text.includes(heroUrl), 'kelin sahifasi yangi rasmni ishlatadi');
+  assert.ok((await req('GET', '/kuyov')).text.includes('/images/juftlik.jpg'), 'kuyov sahifasida standart rasm');
+  r = await admin(keys.kelin, 'PUT', '/kelin/rasm/album', JPG, { 'Content-Type': 'image/jpeg' });
+  assert.strictEqual(r.data.custom.album.length, 1); assert.strictEqual(r.data.media.album.length, 1);
+  r = await admin(keys.kelin, 'DELETE', '/kelin/album/' + r.data.custom.album[0]);
+  assert.strictEqual(r.data.custom.album.length, 0); assert.strictEqual(r.data.media.album.length, 3, 'standart albom qaytdi');
+  r = await admin(keys.kelin, 'DELETE', '/kelin/rasm/hero');
+  assert.strictEqual(r.data.custom.hero, false);
+  assert.strictEqual((await fetch(BASE + heroUrl)).status, 404, 'eski fayl o‘chirildi');
+  assert.strictEqual((await fetch(BASE + '/media/kelin/..%2Fdb.json')).status, 404);
 
-  // Musiqa
-  assert.strictEqual((await fetch(BASE + '/musiqa.mp3')).status, 404, 'musiqa hali yo‘q');
-  const up = (body, key) => fetch(BASE + '/api/admin/musiqa', { method: 'PUT', headers: { 'x-admin-key': key, 'Content-Type': 'audio/mpeg' }, body });
-  assert.strictEqual((await up(Buffer.from('ID3 test'), 'xato')).status, 401);
-  assert.strictEqual((await up(Buffer.from('<html>'), 'test-kalit')).status, 400, 'MP3 bo‘lmagan fayl rad etiladi');
-  const fake = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(2048, 7)]);
-  assert.strictEqual((await up(fake, 'test-kalit')).status, 200);
-  const m = await fetch(BASE + '/musiqa.mp3', { headers: { Range: 'bytes=0-9' } });
+  // ----- Musiqa (har tomonda alohida) -----
+  r = await admin(keys.kelin, 'DELETE', '/kelin/musiqa');
+  assert.strictEqual(r.data.music, null);
+  assert.strictEqual((await fetch(BASE + '/musiqa/kelin.mp3')).status, 404);
+  assert.strictEqual((await fetch(BASE + '/musiqa/kuyov.mp3')).status, 200, 'kuyov musiqasi joyida');
+  assert.ok((await req('GET', '/kelin')).text.includes('"music":false'));
+  assert.strictEqual((await admin(keys.kelin, 'PUT', '/kelin/musiqa', Buffer.from('<html>'), { 'Content-Type': 'audio/mpeg' })).status, 400);
+  r = await admin(keys.kelin, 'PUT', '/kelin/musiqa', MP3, { 'Content-Type': 'audio/mpeg' });
+  assert.strictEqual(r.data.music.size, MP3.length);
+  const m = await fetch(BASE + '/musiqa/kelin.mp3', { headers: { Range: 'bytes=0-9' } });
   assert.strictEqual(m.status, 206, 'qisman yuklash ishlaydi (iPhone uchun)');
-  assert.strictEqual(m.headers.get('content-type'), 'audio/mpeg');
-  r = await json('GET', '/api/admin', null, { 'x-admin-key': 'test-kalit' });
-  assert.strictEqual(r.data.music.size, fake.length); assert.strictEqual(r.data.views, 1);
-  r = await json('DELETE', '/api/admin/musiqa', null, { 'x-admin-key': 'test-kalit' });
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual((await fetch(BASE + '/musiqa.mp3')).status, 404);
 
-  await wait(150);
+  // ----- Tilakni o‘chirish -----
+  const wid = (await admin(keys.kelin, 'GET', '/kelin')).data.tilaklar[0].id;
+  assert.strictEqual((await admin(keys.kuyov, 'DELETE', `/kelin/tilaklar/${wid}`)).status, 403);
+  r = await admin(keys.kelin, 'DELETE', `/kelin/tilaklar/${wid}`);
+  assert.strictEqual(r.data.tilaklar.length, 0);
+
+  // ----- Yangi kalit -----
+  const fresh = (await admin(SUPER, 'POST', '/kalitlar/kelin')).data;
+  assert.notStrictEqual(fresh.kelin, keys.kelin);
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).status, 401, 'eski kalit endi ishlamaydi');
+
+  await wait(200);
   const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'db.json'), 'utf8'));
-  assert.strictEqual(Object.keys(saved.rsvp).length, 1); assert.strictEqual(saved.tilaklar.length, 0);
+  assert.strictEqual(Object.keys(saved.sides.kelin.rsvp).length, 1);
+  assert.strictEqual(saved.sides.kelin.settings.tadbir, 'Kelin to‘yi');
+  assert.ok(!fs.existsSync(path.join(DATA_DIR, 'musiqa.mp3')), 'eski musiqa fayli ko‘chirildi');
 
   console.log('✓ Barcha tekshiruvlar o‘tdi');
 })()

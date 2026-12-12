@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ulug‘bek &amp; Zarnigor — Nikoh to‘yi taklifnomasi</title>
-<meta name="description" content="Hurmatli mehmon, sizni Ulug‘bek va Zarnigorning nikoh to‘yiga taklif qilamiz. Yakkasaroy to‘yxonasi, 30-dekabr, soat 10:00.">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
 <meta name="theme-color" content="#04060d">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Ulug‘bek &amp; Zarnigor — Nikoh to‘yi">
-<meta property="og:description" content="Hurmatli mehmon, sizni nikoh to‘yimizga taklif qilamiz. Yakkasaroy to‘yxonasi, 30-dekabr, soat 10:00.">
-<meta property="og:image" content="{{ORIGIN}}/images/juftlik.jpg">
-<meta property="og:url" content="{{ORIGIN}}/">
+<meta property="og:title" content="{{OG_TITLE}}">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:image" content="{{OG_IMAGE}}">
+<meta property="og:url" content="{{URL}}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&family=Jost:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
-<link rel="preload" href="/images/juftlik.jpg" as="image">
+<link rel="preload" href="{{HERO}}" as="image">
 <noscript><style>.gate{display:none}body.locked{overflow:auto}</style></noscript>
 </head>
-<body class="locked">
+<body class="locked" style="--hero:url('{{HERO}}')">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".45" stop-color="#d9b54a"/><stop offset="1" stop-color="#9c7318"/></linearGradient>
@@ -58,7 +58,7 @@
   <div class="bfly sm" style="left:10%;top:33%;--d:-2.6s" aria-hidden="true"><i></i><i></i></div>
   <div class="gate-in">
     <p class="g-kick">Sizga taklifnoma yuborildi</p>
-    <h1 class="g-names">Ulug‘bek <i>&amp;</i><br>Zarnigor</h1>
+    <h1 class="g-names">{{N1}} <i>&amp;</i><br>{{N2}}</h1>
     <p class="g-date" id="gdate" hidden></p>
     <p class="g-quote">«Ikki qalb bir bo‘lgan kun — umrbod davom etadigan baxt hikoyasining ilk sahifasi.»</p>
     <div class="swipe" id="swipe">
@@ -87,18 +87,18 @@
   <section class="sec hero">
     <div class="bfly" style="right:5%;top:250px;--d:-3s" aria-hidden="true"><i></i><i></i></div>
     <div class="bfly sm" style="left:5%;top:120px;--d:-1.4s" aria-hidden="true"><i></i><i></i></div>
-    <p class="kick" data-in style="--t:.15s">Nikoh to‘yi taklifnomasi</p>
-    <p class="mono" data-in="zoom" style="--t:.35s" aria-label="U va Z">U<i>&amp;</i>Z</p>
-    <p class="kick sm" data-in style="--t:.6s">Nikoh to‘yi</p>
-    <h2 class="names" data-in style="--t:.75s">Ulug‘bek &amp;<br>Zarnigor</h2>
+    <p class="kick" data-in style="--t:.15s">{{TADBIR}} taklifnomasi</p>
+    <p class="mono" data-in="zoom" style="--t:.35s" aria-hidden="true">{{I1}}<i>&amp;</i>{{I2}}</p>
+    <p class="kick sm" data-in style="--t:.6s">{{TADBIR}}</p>
+    <h2 class="names" data-in style="--t:.75s">{{N1}} &amp;<br>{{N2}}</h2>
     <div class="rule" data-in="line" style="--t:1s"><b></b></div>
     <div class="photo" data-in="photo" style="--t:1.15s">
-      <img src="/images/juftlik.jpg" alt="Kelin va kuyov" width="880" height="1100">
+      <img src="{{HERO}}" alt="{{N1}} va {{N2}}">
       <div class="bfly" style="right:10%;top:30%;--d:-1s" aria-hidden="true"><i></i><i></i></div>
       <div class="bfly sm" style="right:18%;bottom:9%;--d:-5s" aria-hidden="true"><i></i><i></i></div>
     </div>
     <p class="tag rv">Baxtli kunimizda yonimizda bo‘ling</p>
-    <p class="lead rv">Sizni Ulug‘bek va Zarnigorning nikoh to‘yiga faxriy mehmon sifatida taklif etamiz. Ushbu qutlug‘ kunda quvonchimizni siz bilan baham ko‘rishni istaymiz!</p>
+    <p class="lead rv">{{LEAD}}</p>
   </section>
 
   <!-- Sana, sanoq, kalendar (config.js da sana yozilganda ko‘rinadi) -->
@@ -132,12 +132,12 @@
     <div class="bfly" style="right:6%;top:60px;--d:-1.8s" aria-hidden="true"><i></i><i></i></div>
     <h2 class="loc rv" data-rv="zoom">Lokatsiya</h2>
     <p class="lab rv">Sizni kutamiz:</p>
-    <p class="val rv">Yakkasaroy to‘yxonasi</p>
+    <p class="val rv">{{TOYXONA}}</p>
     <p class="lab rv">Vaqti:</p>
-    <p class="val rv" id="vaqt">Soat 10:00</p>
+    <p class="val rv" id="vaqt">{{VAQT}}</p>
     <p class="lab rv">Manzil:</p>
-    <p class="val sm rv">Andijon viloyati, Marhamat tumani</p>
-    <a class="btn-o rv" href="https://www.google.com/maps/search/?api=1&amp;query=Yakkasaroy%20to%27yxonasi%2C%20Marhamat%20tumani%2C%20Andijon%20viloyati" target="_blank" rel="noopener">
+    <p class="val sm rv">{{MANZIL}}</p>
+    <a class="btn-o rv" href="{{XARITA}}" target="_blank" rel="noopener">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></svg>
       Xaritada ochish
     </a>
@@ -151,9 +151,10 @@
       <p class="msg">Shu quvonchli kunda sizni nikoh to‘yimizda aziz mehmonimiz sifatida ko‘rishni chin dildan istaymiz!</p>
       <p class="scr">Hurmat bilan</p>
       <div class="pair">
-        <div class="rv" data-rv="left"><div class="med"><img src="/images/kuyov.jpg" alt="" width="420" height="420"></div><p class="who">Ulug‘bek</p><div class="bfly sm" style="right:6%;top:46px;--d:-.6s" aria-hidden="true"><i></i><i></i></div></div>
-        <div class="rv" data-rv="right"><div class="med"><img src="/images/kelin.jpg" alt="" width="420" height="420"></div><p class="who">Zarnigor</p><div class="bfly sm" style="left:6%;top:20px;--d:-3.3s" aria-hidden="true"><i></i><i></i></div></div>
+        <div class="rv" data-rv="left"><div class="med"><img src="{{P1}}" alt="" loading="lazy"></div><p class="who">{{N1}}</p><div class="bfly sm" style="right:6%;top:46px;--d:-.6s" aria-hidden="true"><i></i><i></i></div></div>
+        <div class="rv" data-rv="right"><div class="med"><img src="{{P2}}" alt="" loading="lazy"></div><p class="who">{{N2}}</p><div class="bfly sm" style="left:6%;top:20px;--d:-3.3s" aria-hidden="true"><i></i><i></i></div></div>
       </div>
+      {{{EGALAR}}}
       <p class="scr">Sizni kutamiz</p>
     </div>
   </section>
@@ -164,9 +165,7 @@
     <p class="scr rv">Baxtli onlar...</p>
     <div class="gal rv" data-rv="zoom">
       <div class="gal-t" id="galt" tabindex="0" aria-label="Fotoalbom">
-        <figure><img src="/images/album-1.jpg" alt="Kelin va kuyov" width="800" height="1200" loading="lazy"></figure>
-        <figure><img src="/images/album-2.jpg" alt="Kuyov" width="800" height="1227" loading="lazy"></figure>
-        <figure><img src="/images/album-3.jpg" alt="Kelin" width="800" height="908" loading="lazy"></figure>
+        {{{ALBUM}}}
       </div>
       <button class="ga prev" id="gprev" type="button" aria-label="Oldingi rasm">‹</button>
       <button class="ga next" id="gnext" type="button" aria-label="Keyingi rasm">›</button>
@@ -223,8 +222,8 @@
   </section>
 
   <footer class="foot">
-    <p class="mono rv" data-rv="zoom" aria-hidden="true">U<i>&amp;</i>Z</p>
-    <p class="kick sm rv">Nikoh to‘yi</p>
+    <p class="mono rv" data-rv="zoom" aria-hidden="true">{{I1}}<i>&amp;</i>{{I2}}</p>
+    <p class="kick sm rv">{{TADBIR}}</p>
   </footer>
 </main>
 
@@ -256,8 +255,8 @@
   </button>
 </nav>
 
-<audio id="audio" src="/musiqa.mp3" preload="auto" loop></audio>
-<script src="/js/config.js"></script>
+{{{AUDIO}}}
+<script id="cfg" type="application/json">{{{CFG}}}</script>
 <script src="/js/app.js" defer></script>
 </body>
 </html>

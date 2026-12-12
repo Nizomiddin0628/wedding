@@ -2,7 +2,9 @@
   'use strict';
   document.documentElement.classList.add('js');
 
-  const C = window.TAKLIF || {};
+  let C = {};
+  try { C = JSON.parse(document.getElementById('cfg').textContent) || {}; } catch (e) {}
+  const SIDE = C.side === 'kelin' ? 'kelin' : 'kuyov';
   const $ = id => document.getElementById(id);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pad = n => String(n).padStart(2, '0');
@@ -25,7 +27,7 @@
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
     try {
-      const res = await fetch('/api' + path, {
+      const res = await fetch('/api/' + SIDE + path, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined,
@@ -59,9 +61,7 @@
   audio.addEventListener('pause', () => setPlaying(false));
   audio.addEventListener('loadedmetadata', showMusicBtn);
   audio.addEventListener('error', noMusic);
-  fetch('/musiqa.mp3', { method: 'HEAD', cache: 'no-store' })
-    .then(r => { if (r.ok) showMusicBtn(); else noMusic(); })
-    .catch(() => {});
+  if (C.music) showMusicBtn(); else noMusic();
 
   function startMusic() {
     if (hasMusic === false || userPaused || !audio.paused) return;
@@ -438,8 +438,8 @@
 
   // ---------------- Ulashish ----------------
   $('share').addEventListener('click', async () => {
-    const url = location.origin + '/';
-    const text = 'Ulug‘bek va Zarnigorning nikoh to‘yiga taklifnoma';
+    const url = location.origin + '/' + SIDE;
+    const text = (C.nomi || 'To‘y') + 'ga taklifnoma';
     if (navigator.share) { try { await navigator.share({ title: document.title, text, url }); } catch (e) {} return; }
     let copied = false;
     try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(url); copied = true; } } catch (e) {}

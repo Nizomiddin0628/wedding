@@ -7,35 +7,63 @@
 <title>Taklifnoma — boshqaruv</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:dark;--gold:#d9b54a;--gold2:#f3dc8c;--ink:#f4eedd;--mute:#aab2cc;--line:rgba(217,181,74,.35)}
+:root{color-scheme:dark;--gold:#d9b54a;--gold2:#f3dc8c;--ink:#f4eedd;--mute:#aab2cc;--line:rgba(217,181,74,.35);--bad:#ff9a9a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:linear-gradient(165deg,#18295a,#0a1430 45%,#050a1a) fixed;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+[hidden]{display:none!important}
+body{margin:0;background:linear-gradient(165deg,#18295a,#0a1430 45%,#050a1a);min-height:100vh;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 80px}
 h1{font:600 26px/1.2 Georgia,serif;color:var(--gold2);margin:0 0 4px}
-.sub{color:var(--mute);margin:0 0 24px}
+.sub{color:var(--mute);margin:0 0 20px}
 .card{border:1px solid var(--line);border-radius:18px;background:#ffffff0a;padding:18px;margin:0 0 16px}
-.card h2{font-size:17px;margin:0 0 12px;color:var(--gold2)}
+.card h2{font-size:18px;margin:0 0 4px;color:var(--gold2)}
+.card .hint{color:var(--mute);font-size:14px;margin:0 0 14px}
 label{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
-input[type=password],input[type=text]{width:100%;font:16px system-ui;color:var(--ink);background:#ffffff10;border:1.5px solid #d9b54a55;border-radius:12px;padding:12px 14px;min-height:48px}
-button,.file{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border:0;border-radius:12px;background:linear-gradient(180deg,#e2c25a,#b8922e);color:#1a1430;font:600 15px system-ui;cursor:pointer}
-button.ghost{background:none;border:1.5px solid var(--gold);color:var(--gold2)}
-button.danger{background:none;border:1.5px solid #e5484d88;color:#ff9a9a;min-height:38px;padding:6px 12px;font-size:14px}
+input[type=password],input[type=text],input[type=date],input[type=time],input[type=url],textarea{width:100%;font:16px system-ui;color:var(--ink);background:#ffffff10;border:1.5px solid #d9b54a55;border-radius:12px;padding:11px 13px;min-height:46px}
+textarea{resize:vertical;min-height:90px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.grid .full{grid-column:1/-1}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 16px;border:0;border-radius:12px;background:linear-gradient(180deg,#e2c25a,#b8922e);color:#1a1430;font:600 15px system-ui;cursor:pointer;text-decoration:none}
+button.ghost,.btn.ghost{background:none;border:1.5px solid var(--gold);color:var(--gold2)}
+button.danger{background:none;border:1.5px solid #e5484d88;color:var(--bad);min-height:36px;padding:5px 11px;font-size:14px}
 button:disabled{opacity:.6;cursor:progress}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.tabs button{background:none;border:1.5px solid var(--line);color:var(--ink)}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,#e2c25a,#b8922e);color:#1a1430;border-color:transparent}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .stat{border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
 .stat b{display:block;font:600 30px system-ui;color:#fff}
 .stat span{color:var(--mute);font-size:14px}
 .msg{min-height:1.5em;margin:10px 0 0;color:var(--gold2)}
+.msg.bad{color:var(--bad)}
+.link{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.link code{flex:1 1 220px;padding:10px 12px;border-radius:10px;background:#00000040;border:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.slot{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.slot img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;background:#0b1535}
+.slot.round img{aspect-ratio:1;border-radius:50%;border:3px solid var(--gold)}
+.slot p{margin:8px 0 6px;font-size:14px}
+.slot .tag{display:inline-block;font-size:12px;color:var(--mute)}
+.slot .row{justify-content:center;margin-top:6px;gap:6px}
+.slot button,.slot .btn{min-height:36px;padding:6px 10px;font-size:14px}
+.album{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.album figure{position:relative;margin:0;border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:3/4;background:#0b1535}
+.album img{display:block;width:100%;height:100%;object-fit:cover}
+.album button{position:absolute;top:6px;right:6px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:#000a;border:1px solid #ffffff44;color:#fff;font-size:18px}
+.album .def{position:absolute;left:6px;bottom:6px;font-size:11px;padding:2px 6px;border-radius:6px;background:#000a;color:var(--mute)}
 .bar{height:8px;border-radius:99px;background:#ffffff14;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
-ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
-li{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
-li p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
-li .n{font-weight:600}
-li .d{color:var(--mute);font-size:13px}
+ul.wl{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.wl li{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
+.wl p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.wl .n{font-weight:600}
+.wl .d{color:var(--mute);font-size:13px}
 audio{width:100%;margin-top:10px}
-[hidden]{display:none!important}
+.keys{display:grid;gap:12px}
+.keys .k{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.keys .k b{color:var(--gold2)}
 a{color:var(--gold2)}
 :focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 </style>
@@ -43,32 +71,73 @@ a{color:var(--gold2)}
 <body>
 <main>
   <h1>Taklifnoma boshqaruvi</h1>
-  <p class="sub">Musiqa yuklash, javoblar va tilaklarni ko‘rish. <a href="/">Saytga qaytish</a></p>
+  <p class="sub" id="who">To‘y sozlamalari, rasmlar, musiqa, mehmonlar va tilaklar. <a href="/">Saytga o‘tish</a></p>
 
   <section class="card" id="login">
     <h2>Kirish</h2>
     <form id="lf">
-      <label for="key">Admin kaliti (serverdagi .env faylidagi ADMIN_KEY)</label>
+      <label for="key">Admin kaliti</label>
       <input id="key" type="password" autocomplete="current-password" required>
+      <p class="hint" style="margin:8px 0 0">Asosiy kalit ikkala tomonni boshqaradi. Kuyov yoki kelin tomonining kaliti faqat o‘z tomonini boshqaradi.</p>
       <div class="row"><button type="submit">Kirish</button></div>
       <p class="msg" id="lmsg" role="status"></p>
     </form>
   </section>
 
   <div id="panel" hidden>
+    <div class="tabs" id="tabs" role="tablist" hidden></div>
+
     <section class="card">
-      <div class="stats">
+      <h2 id="pname">Kuyov tomoni</h2>
+      <p class="hint">Mehmonlarga shu havolani yuboring:</p>
+      <div class="link"><code id="glink"></code><button class="ghost" id="gcopy" type="button">Nusxalash</button><a class="btn ghost" id="gopen" target="_blank" rel="noopener">Ochish</a></div>
+      <div class="stats" style="margin-top:14px">
         <div class="stat"><b id="sr">0</b><span>“Albatta boraman”</span></div>
         <div class="stat"><b id="sv">0</b><span>marta ko‘rilgan</span></div>
       </div>
     </section>
 
     <section class="card">
+      <h2>To‘y sozlamalari</h2>
+      <p class="hint">Bu tomonning to‘yxonasi, sanasi va matnlari. Saqlangach, sayt darhol yangilanadi.</p>
+      <form id="sf" class="grid" novalidate>
+        <div><label for="f-kuyov">Kuyov ismi</label><input id="f-kuyov" name="kuyov" type="text" maxlength="40" required></div>
+        <div><label for="f-kelin">Kelin ismi</label><input id="f-kelin" name="kelin" type="text" maxlength="40" required></div>
+        <div class="full"><label for="f-tadbir">Tadbir</label><input id="f-tadbir" name="tadbir" type="text" maxlength="40" list="tadbirlar">
+          <datalist id="tadbirlar"><option value="Nikoh to‘yi"><option value="Kuyov to‘yi"><option value="Kelin to‘yi"><option value="Qiz bazmi"><option value="Nahorgi osh"><option value="Fotiha to‘yi"></datalist></div>
+        <div><label for="f-sana">Sana</label><input id="f-sana" name="sana" type="date"></div>
+        <div><label for="f-soat">Vaqt</label><input id="f-soat" name="soat" type="time"></div>
+        <div class="full"><label for="f-toyxona">To‘yxona</label><input id="f-toyxona" name="toyxona" type="text" maxlength="80"></div>
+        <div class="full"><label for="f-manzil">Manzil</label><input id="f-manzil" name="manzil" type="text" maxlength="160"></div>
+        <div class="full"><label for="f-xarita">Xarita havolasi (ixtiyoriy)</label><input id="f-xarita" name="xarita" type="url" maxlength="500" placeholder="https://maps.app.goo.gl/… yoki Yandex xarita havolasi">
+          <p class="hint" style="margin:6px 0 0">Bo‘sh qolsa, to‘yxona nomi va manzil bo‘yicha Google xarita ochiladi.</p></div>
+        <div class="full"><label for="f-taklif">Taklif matni (ixtiyoriy)</label><textarea id="f-taklif" name="taklif" maxlength="600" placeholder="Bo‘sh qolsa: “Sizni … ning nikoh to‘yiga faxriy mehmon sifatida taklif etamiz…”"></textarea></div>
+        <div class="full"><label for="f-egalar">To‘y egalari (ixtiyoriy)</label><input id="f-egalar" name="egalar" type="text" maxlength="160" placeholder="Masalan: Karimovlar oilasi"></div>
+        <div class="full row" style="margin-top:0"><button type="submit" id="ssave">Saqlash</button></div>
+      </form>
+      <p class="msg" id="smsg" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Rasmlar</h2>
+      <p class="hint">Telefondagi rasmni tanlang: u avtomatik kichraytirilib yuklanadi.</p>
+      <div class="slots" id="slots"></div>
+      <h2 style="margin-top:20px">Fotoalbom</h2>
+      <p class="hint" id="ahint"></p>
+      <div class="album" id="album"></div>
+      <div class="row">
+        <label class="btn" for="afile" style="margin:0">Rasm qo‘shish</label>
+        <input id="afile" type="file" accept="image/*" multiple hidden>
+      </div>
+      <p class="msg" id="rmsg" role="status"></p>
+    </section>
+
+    <section class="card">
       <h2>Musiqa (MP3)</h2>
-      <p id="mstate" class="sub" style="margin:0"></p>
+      <p class="hint" id="mstate"></p>
       <audio id="mplay" controls preload="none" hidden></audio>
       <div class="row">
-        <label class="file" for="mfile" style="margin:0">MP3 faylni tanlash</label>
+        <label class="btn" for="mfile" style="margin:0">MP3 faylni tanlash</label>
         <input id="mfile" type="file" accept="audio/mpeg,.mp3" hidden>
         <button class="ghost" id="mdel" type="button" hidden>Musiqani o‘chirish</button>
       </div>
@@ -78,8 +147,15 @@ a{color:var(--gold2)}
 
     <section class="card">
       <h2>Tilaklar</h2>
-      <ul id="wl"></ul>
-      <p class="sub" id="wempty" style="margin:0" hidden>Hali tilaklar yo‘q.</p>
+      <p class="hint">Faqat shu tomon mehmonlarining tilaklari.</p>
+      <ul class="wl" id="wl"></ul>
+      <p class="hint" id="wempty" style="margin:0" hidden>Hali tilaklar yo‘q.</p>
+    </section>
+
+    <section class="card" id="keys" hidden>
+      <h2>Tomonlar kalitlari</h2>
+      <p class="hint">Har bir oilaga o‘z kalitini bering: ular <b id="alink"></b> sahifasiga kirib, faqat o‘z tomonini sozlay oladi.</p>
+      <div class="keys" id="klist"></div>
     </section>
 
     <div class="row"><button class="ghost" id="out" type="button">Chiqish</button></div>
