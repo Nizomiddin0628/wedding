@@ -5,7 +5,7 @@
 window.TAKLIF = {
   // To‘y sanasi: 'YYYY-MM-DD' ko‘rinishida, masalan '2026-12-26'.
   // Bo‘sh qolsa, sana, orqaga sanoq va kalendar ko‘rsatilmaydi.
-  sana: '',
+  sana: '2026-12-30',
 
   // Boshlanish vaqti (Toshkent vaqti)
   soat: '10:00',
