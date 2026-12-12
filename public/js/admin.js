@@ -151,10 +151,10 @@
     // Musiqa
     const p = $('mplay');
     if (v.music) {
-      $('mstate').textContent = `Yuklangan: ${fmtSize(v.music.size)}, ${fmtDate(v.music.at)}. Mehmon ekranga birinchi tekkanda chalinadi.`;
-      p.src = `/musiqa/${v.side}.mp3?v=${Math.round(v.music.at)}`; p.hidden = false; $('mdel').hidden = false;
+      $('mstate').textContent = `Yuklangan (${v.music.ext.toUpperCase()}): ${fmtSize(v.music.size)}, ${fmtDate(v.music.at)}. Mehmon ekranga birinchi tekkanda chalinadi.`;
+      p.src = `/musiqa/${v.side}?v=${Math.round(v.music.at)}`; p.hidden = false; $('mdel').hidden = false;
     } else {
-      $('mstate').textContent = 'MP3 hali yuklanmagan, shuning uchun bu tomonda musiqa chalinmaydi.';
+      $('mstate').textContent = 'Musiqa hali yuklanmagan, shuning uchun bu tomonda musiqa chalinmaydi.';
       p.removeAttribute('src'); p.hidden = true; $('mdel').hidden = true;
     }
 
@@ -266,7 +266,7 @@
     if (f.size > 30 * 1024 * 1024) { msg('mmsg', 'Fayl juda katta: 30 MB gacha bo‘lishi kerak.', true); return; }
     $('mbar').hidden = false; $('mprog').style.width = '0';
     msg('mmsg', `Yuklanmoqda: ${f.name}`);
-    try { render(await upload(`/${side}/musiqa`, f, 'audio/mpeg', p => { $('mprog').style.width = (p * 100).toFixed(0) + '%'; })); msg('mmsg', 'Musiqa yuklandi!'); }
+    try { render(await upload(`/${side}/musiqa`, f, f.type || 'application/octet-stream', p => { $('mprog').style.width = (p * 100).toFixed(0) + '%'; })); msg('mmsg', 'Musiqa yuklandi!'); }
     catch (e) { msg('mmsg', 'Xato: ' + e.message, true); }
     $('mbar').hidden = true;
   });

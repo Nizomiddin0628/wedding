@@ -146,6 +146,19 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   const m = await fetch(BASE + '/musiqa/kelin.mp3', { headers: { Range: 'bytes=0-9' } });
   assert.strictEqual(m.status, 206, 'qisman yuklash ishlaydi (iPhone uchun)');
 
+  // .mp3 deb nomlangan, lekin aslida M4A bo‘lgan fayl ham qabul qilinadi
+  const M4A = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.alloc(4096, 3)]);
+  r = await admin(keys.kelin, 'PUT', '/kelin/musiqa', M4A, { 'Content-Type': 'audio/mpeg' });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.data.music.ext, 'm4a');
+  const m2 = await fetch(BASE + '/musiqa/kelin', { headers: { Range: 'bytes=0-9' } });
+  assert.strictEqual(m2.status, 206); assert.strictEqual(m2.headers.get('content-type'), 'audio/mp4');
+  assert.strictEqual((await fetch(BASE + '/musiqa/kelin.mp3')).headers.get('content-type'), 'audio/mp4', 'eski havola ham ishlaydi');
+  assert.ok((await req('GET', '/kelin')).text.includes('src="/musiqa/kelin?v='), 'sahifa yangi musiqani ishlatadi');
+  const OGG = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(4096, 2)]);
+  r = await admin(keys.kelin, 'PUT', '/kelin/musiqa', OGG, { 'Content-Type': 'audio/ogg' });
+  assert.strictEqual(r.data.music.ext, 'ogg');
+  assert.strictEqual((await fetch(BASE + '/musiqa/kelin')).headers.get('content-type'), 'audio/ogg', 'eski M4A o‘rniga OGG');
+
   // ----- Tilakni o‘chirish -----
   const wid = (await admin(keys.kelin, 'GET', '/kelin')).data.tilaklar[0].id;
   assert.strictEqual((await admin(keys.kuyov, 'DELETE', `/kelin/tilaklar/${wid}`)).status, 403);

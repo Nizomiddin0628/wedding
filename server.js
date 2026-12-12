@@ -100,7 +100,7 @@ function loadDb() {
   // Eski musiqa fayli bo‘lsa — ikkala tomonga ham nusxa (keyin har biri o‘zinikini qo‘yadi)
   const oldMusic = path.join(DATA_DIR, 'musiqa.mp3');
   if (fs.existsSync(oldMusic)) {
-    for (const side of SIDES) if (!fs.existsSync(musicPath(side))) fs.copyFileSync(oldMusic, musicPath(side));
+    for (const side of SIDES) if (!musicInfo(side)) fs.copyFileSync(oldMusic, musicPath(side, 'mp3'));
     fs.rmSync(oldMusic, { force: true });
   }
   if (changed) saveDb();
@@ -125,9 +125,14 @@ const newKey = () => crypto.randomBytes(8).toString('hex');
 const clean = (v, max) => (typeof v === 'string'
   ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max)
   : '');
-const musicPath = side => path.join(MEDIA_DIR, side, 'musiqa.mp3');
+// Musiqa: musiqa.<kengaytma> (mp3, m4a, aac, ogg, wav, webm, flac) — har tomonda bittadan
+const AUDIO_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac' };
+const musicPath = (side, ext = 'mp3') => path.join(MEDIA_DIR, side, 'musiqa.' + ext);
 function musicInfo(side) {
-  try { const st = fs.statSync(musicPath(side)); return { size: st.size, at: st.mtimeMs }; } catch (e) { return null; }
+  for (const ext of Object.keys(AUDIO_TYPES)) {
+    try { const st = fs.statSync(musicPath(side, ext)); return { size: st.size, at: st.mtimeMs, ext, type: AUDIO_TYPES[ext] }; } catch (e) {}
+  }
+  return null;
 }
 const mediaUrl = (side, f) => `/media/${side}/${f}`;
 
@@ -209,10 +214,20 @@ function imageExt(buf) {
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   return null;
 }
-function looksLikeMp3(buf) {
-  if (!buf || buf.length < 4) return false;
-  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true; // ID3
-  return buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0; // MPEG kadr
+// Faylning nomiga emas, ichidagi haqiqiy formatiga qaraymiz
+// (YouTube'dan olingan ko‘p fayllar .mp3 deb nomlangan, lekin aslida M4A bo‘ladi)
+function audioKind(buf) {
+  if (!buf || buf.length < 12) return null;
+  const a = (from, to) => buf.toString('ascii', from, to);
+  if (a(0, 3) === 'ID3') return 'mp3';
+  if (buf[0] === 0xff && (buf[1] & 0xf6) === 0xf0) return 'aac';   // ADTS AAC
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return 'mp3';   // MPEG kadr
+  if (a(4, 8) === 'ftyp') return 'm4a';                            // MP4 / M4A
+  if (a(0, 4) === 'OggS') return 'ogg';
+  if (a(0, 4) === 'RIFF' && a(8, 12) === 'WAVE') return 'wav';
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'webm';
+  if (a(0, 4) === 'fLaC') return 'flac';
+  return null;
 }
 async function writeAtomic(file, data) {
   const tmp = file + '.tmp';
@@ -287,7 +302,7 @@ function renderSide(req, side) {
     VAQT: when ? when.charAt(0).toLocaleUpperCase('uz') + when.slice(1) : '',
     EGALAR: st.egalar ? `<p class="egalar">${esc(st.egalar)}</p>` : '',
     ALBUM: album,
-    AUDIO: music ? `<audio id="audio" src="/musiqa/${side}.mp3" preload="auto" loop></audio>` : '<audio id="audio" preload="none"></audio>',
+    AUDIO: music ? `<audio id="audio" src="/musiqa/${side}?v=${Math.round(musicInfo(side).at)}" preload="auto" loop></audio>` : '<audio id="audio" preload="none"></audio>',
     CFG: JSON.stringify(cfg).replace(/</g, '\\u003c')
   });
 }
@@ -462,12 +477,15 @@ app.delete('/api/admin/:side/album/:file', requireSide, async (req, res) => {
 });
 
 app.put('/api/admin/:side/musiqa', requireSide, rawBody(MUSIC_MAX), async (req, res) => {
-  if (!looksLikeMp3(req.body)) return res.status(400).json({ error: 'Bu MP3 fayl emas' });
-  await writeAtomic(musicPath(req.params.side), req.body);
+  const ext = audioKind(req.body);
+  if (!ext) return res.status(400).json({ error: 'Bu audio fayl emas (MP3, M4A, AAC, OGG, WAV yoki FLAC bo‘lishi kerak)' });
+  const side = req.params.side;
+  await writeAtomic(musicPath(side, ext), req.body);
+  for (const other of Object.keys(AUDIO_TYPES)) if (other !== ext) await fsp.rm(musicPath(side, other), { force: true });
   res.json(adminView(req.params.side));
 });
 app.delete('/api/admin/:side/musiqa', requireSide, async (req, res) => {
-  await fsp.rm(musicPath(req.params.side), { force: true });
+  for (const ext of Object.keys(AUDIO_TYPES)) await fsp.rm(musicPath(req.params.side, ext), { force: true });
   res.json(adminView(req.params.side));
 });
 
@@ -487,10 +505,11 @@ app.get('/media/:side/:file', (req, res) => {
   res.sendFile(path.join(MEDIA_DIR, side, file), { maxAge: '30d', immutable: true }, err => { if (err && !res.headersSent) res.status(404).end(); });
 });
 app.get('/musiqa/:file', (req, res) => {
-  const m = /^(kuyov|kelin)\.mp3$/.exec(req.params.file);
-  if (!m || !musicInfo(m[1])) return res.status(404).type('text').send('Musiqa yuklanmagan');
+  const m = /^(kuyov|kelin)(\.mp3)?$/.exec(req.params.file);
+  const info = m && musicInfo(m[1]);
+  if (!info) return res.status(404).type('text').send('Musiqa yuklanmagan');
   res.set('Cache-Control', 'no-cache');
-  res.sendFile(musicPath(m[1]), { headers: { 'Content-Type': 'audio/mpeg' } });
+  res.sendFile(musicPath(m[1], info.ext), { headers: { 'Content-Type': info.type } });
 });
 
 // ----- Sahifalar -----
