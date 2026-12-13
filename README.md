@@ -24,7 +24,17 @@ Har bir tomonning **o‘z** to‘yxonasi, manzili, sanasi, vaqti, tadbir nomi, t
 
 ## Boshqaruv (`/admin`)
 
-Uchta kalit bor:
+Uchta havola bor:
+
+| Havola | Kalit | Nimani boshqaradi |
+|---|---|---|
+| `/admin` | asosiy (`.env` dagi `ADMIN_KEY`) | ikkala tomonni |
+| `/admin/<kuyov ismi>` | kuyov tomoni kaliti | faqat kuyov tomonini |
+| `/admin/<kelin ismi>` | kelin tomoni kaliti | faqat kelin tomonini |
+
+Tomon kalitlarini asosiy kalit bilan kirib, "Tomonlar kalitlari" bo‘limida o‘zingiz yozib o‘rnatasiz. Kalitlarni bu repoga yozmang: repo ochiq.
+
+Kalitlar:
 
 - **Asosiy kalit** (`.env` dagi `ADMIN_KEY`): ikkala tomonni boshqaradi va tomonlar kalitlarini ko‘radi.
 - **Kuyov tomoni kaliti** va **kelin tomoni kaliti**: faqat o‘z tomonini boshqaradi. Ular birinchi ishga tushishda o‘zi yaratiladi. Asosiy kalit bilan kirib, "Tomonlar kalitlari" bo‘limidan ko‘rasiz va har bir oilaga o‘zinikini berasiz. Kerak bo‘lsa, "Yangi kalit" tugmasi bilan almashtirasiz.

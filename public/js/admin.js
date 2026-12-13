@@ -3,8 +3,15 @@
   const $ = id => document.getElementById(id);
   const NAMES = { kuyov: 'Kuyov tomoni', kelin: 'Kelin tomoni' };
   const FIELDS = ['kuyov', 'kelin', 'tadbir', 'sana', 'soat', 'toyxona', 'manzil', 'xarita', 'taklif', 'egalar'];
-  let key = '', role = null, sides = [], side = 'kuyov';
-  try { key = sessionStorage.getItem('tk_admin') || ''; } catch (e) {}
+  const TARGET = document.body.dataset.side || '';
+  let key = '', role = null, sides = [], side = TARGET || 'kuyov';
+  const STORE = 'tk_admin' + (TARGET ? '_' + TARGET : '');
+  try { key = sessionStorage.getItem(STORE) || ''; } catch (e) {}
+  if (TARGET) {
+    document.querySelector('h1').textContent = NAMES[TARGET] + ' boshqaruvi';
+    document.title = NAMES[TARGET] + ' — boshqaruv';
+    document.querySelector('label[for=key]').textContent = NAMES[TARGET] + ' kaliti';
+  }
 
   // ---------- So‘rovlar ----------
   async function call(method, path, body, type) {
@@ -177,20 +184,30 @@
   async function renderKeys() {
     if (role !== 'super') { $('keys').hidden = true; return; }
     $('keys').hidden = false;
-    $('alink').textContent = location.origin + '/admin';
     try {
-      const k = await call('GET', '/kalitlar');
+      const [k, links] = await Promise.all([call('GET', '/kalitlar'), call('GET', '/havolalar')]);
       $('klist').replaceChildren(...['kuyov', 'kelin'].map(s => {
         const box = el('div', 'k');
         const t = el('p'); t.style.margin = '0 0 6px'; t.append(el('b', '', NAMES[s]));
-        const line = el('div', 'link');
-        const code = el('code', '', k[s] || '');
+        const url = location.origin + links[s];
+        const l1 = el('div', 'link');
+        const lcode = el('code', '', url);
+        const lcopy = el('button', 'ghost', 'Nusxalash'); lcopy.type = 'button';
+        lcopy.addEventListener('click', () => copyText(url, lcopy));
+        l1.append(el('span', '', 'Havola:'), lcode, lcopy);
+        const l2 = el('div', 'link'); l2.style.marginTop = '8px';
+        const inp = el('input'); inp.type = 'text'; inp.value = k[s] || ''; inp.maxLength = 64; inp.style.flex = '1 1 160px'; inp.setAttribute('aria-label', NAMES[s] + ' kaliti');
+        const save = el('button', '', 'Saqlash'); save.type = 'button';
+        save.addEventListener('click', async () => {
+          save.disabled = true;
+          try { await json('POST', '/kalitlar/' + s, { key: inp.value.trim() }); save.textContent = 'Saqlandi'; setTimeout(() => { save.textContent = 'Saqlash'; }, 1500); }
+          catch (e) { save.textContent = e.message; setTimeout(() => { save.textContent = 'Saqlash'; }, 3000); }
+          save.disabled = false;
+        });
         const copy = el('button', 'ghost', 'Nusxalash'); copy.type = 'button';
-        copy.addEventListener('click', () => copyText(k[s], copy));
-        const regen = el('button', 'ghost', 'Yangi kalit'); regen.type = 'button';
-        confirmBtn(regen, 'Yangi kalit', async () => { await call('POST', '/kalitlar/' + s); renderKeys(); });
-        line.append(code, copy, regen);
-        box.append(t, line);
+        copy.addEventListener('click', () => copyText(inp.value, copy));
+        l2.append(el('span', '', 'Kalit:'), inp, save, copy);
+        box.append(t, l1, l2);
         return box;
       }));
     } catch (e) { $('klist').textContent = 'Kalitlarni olib bo‘lmadi: ' + e.message; }
@@ -216,13 +233,16 @@
   async function login() {
     try {
       const w = await call('GET', '/whoami');
-      role = w.role; sides = w.sides; side = sides.includes(side) ? side : sides[0];
+      if (TARGET && w.role !== 'super' && w.role !== TARGET) {
+        const e = new Error('Bu kalit ' + NAMES[w.role].toLowerCase() + ' uchun. ' + NAMES[TARGET] + ' kalitini kiriting.'); e.status = 403; throw e;
+      }
+      role = w.role; sides = TARGET ? [TARGET] : w.sides; side = sides.includes(side) ? side : sides[0];
       $('who').textContent = role === 'super' ? 'Asosiy admin: ikkala tomonni boshqarasiz.' : NAMES[role] + ' boshqaruvi.';
       $('login').hidden = true; $('panel').hidden = false;
       renderTabs(); await load(); renderKeys();
     } catch (e) {
       $('login').hidden = false; $('panel').hidden = true;
-      msg('lmsg', e.status === 401 ? 'Kalit noto‘g‘ri.' : 'Xato: ' + e.message, true);
+      msg('lmsg', e.status === 401 ? 'Kalit noto‘g‘ri.' : e.message, true);
     }
   }
 
@@ -230,12 +250,12 @@
   $('lf').addEventListener('submit', e => {
     e.preventDefault();
     key = $('key').value.trim();
-    try { sessionStorage.setItem('tk_admin', key); } catch (err) {}
+    try { sessionStorage.setItem(STORE, key); } catch (err) {}
     msg('lmsg', 'Tekshirilmoqda…');
     login();
   });
   $('out').addEventListener('click', () => {
-    key = ''; role = null; try { sessionStorage.removeItem('tk_admin'); } catch (e) {}
+    key = ''; role = null; try { sessionStorage.removeItem(STORE); } catch (e) {}
     $('panel').hidden = true; $('login').hidden = false; $('key').value = ''; msg('lmsg', '');
   });
   $('gcopy').addEventListener('click', () => copyText($('glink').textContent, $('gcopy')));

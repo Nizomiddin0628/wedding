@@ -103,7 +103,7 @@ function loadDb() {
   }
   for (const side of SIDES) {
     fs.mkdirSync(path.join(MEDIA_DIR, side), { recursive: true });
-    if (typeof db.keys[side] !== 'string' || db.keys[side].length < 12) { db.keys[side] = newKey(); changed = true; }
+    if (typeof db.keys[side] !== 'string' || db.keys[side].length < 4) { db.keys[side] = newKey(); changed = true; }
   }
   // Eski musiqa fayli bo‘lsa — ikkala tomonga ham nusxa (keyin har biri o‘zinikini qo‘yadi)
   const oldMusic = path.join(DATA_DIR, 'musiqa.mp3');
@@ -261,6 +261,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const initial = s => (Array.from(String(s).trim())[0] || '').toLocaleUpperCase('uz');
 const TPL_INDEX = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
 const TPL_CHOOSE = fs.readFileSync(path.join(PUBLIC_DIR, 'tanlash.html'), 'utf8');
+const TPL_ADMIN = fs.readFileSync(path.join(PUBLIC_DIR, 'admin.html'), 'utf8');
 function fill(tpl, vals) {
   return tpl.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (m, raw, txt) => (raw ? String(vals[raw] ?? '') : esc(vals[txt])));
 }
@@ -457,9 +458,20 @@ app.get('/api/admin/kalitlar', requireSuper, (req, res) => {
   res.set('Cache-Control', 'no-store').json({ ...db.keys });
 });
 app.post('/api/admin/kalitlar/:side', requireSuper, async (req, res) => {
-  db.keys[req.params.side] = newKey();
+  const side = req.params.side;
+  const wanted = req.body && typeof req.body.key === 'string' ? req.body.key.trim() : '';
+  if (wanted) {
+    if (!/^[\S]{4,64}$/.test(wanted)) return res.status(400).json({ error: 'Kalit 4–64 belgidan iborat, bo‘sh joysiz bo‘lsin' });
+    const other = SIDES.find(s => s !== side);
+    if (wanted === db.keys[other] || (ADMIN_KEY && wanted === ADMIN_KEY)) return res.status(400).json({ error: 'Bu kalit band, boshqasini tanlang' });
+    db.keys[side] = wanted;
+  } else db.keys[side] = newKey();
   await saveDb();
   res.json({ ...db.keys });
+});
+app.get('/api/admin/havolalar', requireSuper, (req, res) => {
+  const s = slugs();
+  res.json(Object.fromEntries(SIDES.map(side => [side, '/admin/' + (s[side] || side)])));
 });
 
 function adminView(side) {
@@ -578,9 +590,16 @@ app.get('/:slug', (req, res, next) => {
   html(res).send(renderSide(req, side));
 });
 app.get(['/index.html', '/tanlash.html'], (req, res) => res.redirect(301, '/'));
-app.get(['/admin', '/admin/'], (req, res) => {
-  res.set('Cache-Control', 'no-cache').set('X-Robots-Tag', 'noindex').sendFile(path.join(PUBLIC_DIR, 'admin.html'));
+// Boshqaruv: /admin (asosiy), /admin/ulugbek (kuyov tomoni), /admin/zarnigor (kelin tomoni)
+const sendAdmin = (res, side) => html(res).set('X-Robots-Tag', 'noindex').send(fill(TPL_ADMIN, { SIDE: side || '' }));
+app.get(['/admin', '/admin/'], (req, res) => sendAdmin(res, ''));
+app.get('/admin/:slug', (req, res, next) => {
+  const x = String(req.params.slug).toLowerCase();
+  const side = SIDES.includes(x) ? x : sideBySlug(x);
+  if (!side) return next();
+  sendAdmin(res, side);
 });
+app.get('/admin.html', (req, res) => res.redirect(301, '/admin'));
 
 app.use(express.static(PUBLIC_DIR, { index: false, maxAge: '1h' }));
 
