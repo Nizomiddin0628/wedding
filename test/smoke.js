@@ -121,6 +121,8 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.strictEqual(r.data.kuyov, 'test-kuyov-1');
   keys.kuyov = 'test-kuyov-1';
   assert.deepStrictEqual((await admin('test-kuyov-1', 'GET', '/whoami')).data, { role: 'kuyov', sides: ['kuyov'] });
+  assert.deepStrictEqual((await admin('Test-Kuyov-1', 'GET', '/whoami')).data, { role: 'kuyov', sides: ['kuyov'] }, 'katta harf bilan ham ishlaydi');
+  assert.strictEqual((await admin(SUPER, 'POST', '/kalitlar/kelin', { key: 'TEST-KUYOV-1' })).status, 400, 'katta-kichik harf farq qilmasa ham band');
   assert.deepStrictEqual((await admin(SUPER, 'GET', '/havolalar')).data, { kuyov: '/admin/ulugbek', kelin: '/admin/zarnigor' });
   r = await req('GET', '/admin/ulugbek'); assert.strictEqual(r.status, 200); assert.ok(r.text.includes('data-side="kuyov"'));
   r = await req('GET', '/admin/zarnigor'); assert.ok(r.text.includes('data-side="kelin"'));

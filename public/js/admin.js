@@ -242,7 +242,9 @@
       renderTabs(); await load(); renderKeys();
     } catch (e) {
       $('login').hidden = false; $('panel').hidden = true;
-      msg('lmsg', e.status === 401 ? 'Kalit noto‘g‘ri.' : e.message, true);
+      msg('lmsg', e.status === 401
+        ? (TARGET ? 'Kalit noto‘g‘ri. Agar bu tomon kaliti hali o‘rnatilmagan bo‘lsa: ' + location.origin + '/admin sahifasiga asosiy kalit bilan kirib, "Tomonlar kalitlari" bo‘limida o‘rnating.' : 'Kalit noto‘g‘ri.')
+        : e.message, true);
     }
   }
 

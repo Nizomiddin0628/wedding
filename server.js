@@ -200,7 +200,8 @@ function roleOf(req) {
   const k = req.get('x-admin-key') || '';
   if (!k) return null;
   if (ADMIN_KEY && sameKey(k, ADMIN_KEY)) return 'super';
-  for (const side of SIDES) if (db.keys[side] && sameKey(k, db.keys[side])) return side;
+  // Tomon kalitlari katta-kichik harfga qaramaydi (telefon birinchi harfni katta qilib yuborsa ham ishlaydi)
+  for (const side of SIDES) if (db.keys[side] && sameKey(k.trim().toLowerCase(), db.keys[side].toLowerCase())) return side;
   return null;
 }
 function requireSide(req, res, next) {
@@ -463,7 +464,7 @@ app.post('/api/admin/kalitlar/:side', requireSuper, async (req, res) => {
   if (wanted) {
     if (!/^[\S]{4,64}$/.test(wanted)) return res.status(400).json({ error: 'Kalit 4–64 belgidan iborat, bo‘sh joysiz bo‘lsin' });
     const other = SIDES.find(s => s !== side);
-    if (wanted === db.keys[other] || (ADMIN_KEY && wanted === ADMIN_KEY)) return res.status(400).json({ error: 'Bu kalit band, boshqasini tanlang' });
+    if (wanted.toLowerCase() === String(db.keys[other] || '').toLowerCase() || (ADMIN_KEY && wanted.toLowerCase() === ADMIN_KEY.toLowerCase())) return res.status(400).json({ error: 'Bu kalit band, boshqasini tanlang' });
     db.keys[side] = wanted;
   } else db.keys[side] = newKey();
   await saveDb();
