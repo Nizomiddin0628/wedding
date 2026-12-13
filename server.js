@@ -55,7 +55,7 @@ const emptySide = () => ({
   media: { hero: null, kuyov: null, kelin: null, album: [] },
   rsvp: {}, tilaklar: [], viewers: {}
 });
-let db = { sides: { kuyov: emptySide(), kelin: emptySide() }, keys: {} };
+let db = { sides: { kuyov: emptySide(), kelin: emptySide() }, keys: {}, done: [] };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -82,6 +82,7 @@ function loadDb() {
       if (isObj(d.sides)) {
         db.sides = { kuyov: normalizeSide(d.sides.kuyov), kelin: normalizeSide(d.sides.kelin) };
         db.keys = isObj(d.keys) ? d.keys : {};
+        db.done = Array.isArray(d.done) ? d.done.filter(x => typeof x === 'string') : [];
       } else {
         // Eski (bitta tomonli) ma'lumot — kuyov tomoniga ko‘chiramiz
         db.sides.kuyov = normalizeSide({ rsvp: d.rsvp, tilaklar: d.tilaklar, viewers: d.viewers });
@@ -92,6 +93,13 @@ function loadDb() {
       fs.renameSync(DB_FILE, bad);
       console.error('db.json o‘qilmadi, nusxasi saqlandi:', bad);
     }
+  }
+  // Bir martalik o‘zgarish: kelin tomoni to‘yxonasi — Fayz to‘yxonasi
+  // (faqat boshqaruvda hali o‘zgartirilmagan bo‘lsa)
+  if (!db.done.includes('kelin-fayz')) {
+    const k = db.sides.kelin.settings;
+    if (k.toyxona === DEFAULT_SETTINGS.toyxona && !k.xarita) k.toyxona = 'Fayz to‘yxonasi';
+    db.done.push('kelin-fayz'); changed = true;
   }
   for (const side of SIDES) {
     fs.mkdirSync(path.join(MEDIA_DIR, side), { recursive: true });
