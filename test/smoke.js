@@ -49,7 +49,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   // ----- Sahifalar -----
   let r = await req('GET', '/');
   assert.strictEqual(r.status, 200);
-  assert.ok(r.text.includes('href="/kuyov"') && r.text.includes('href="/kelin"'), 'tanlash sahifasida ikkala tomon bor');
+  assert.ok(r.text.includes('href="/taklifnoma.ulugbek"') && r.text.includes('href="/taklifnoma.zarnigor"'), 'tanlash sahifasida ikkala tomon bor');
 
   r = await req('GET', '/kuyov');
   assert.strictEqual(r.status, 200);
@@ -61,6 +61,21 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   r = await req('GET', '/kelin');
   assert.ok(r.text.includes('Zarnigor <i>&amp;</i><br>Ulug‘bek'), 'kelin tomonida kelin birinchi');
   assert.ok(r.text.includes('"side":"kelin"'));
+
+  // Ismga mos havolalar
+  r = await req('GET', '/taklifnoma.ulugbek');
+  assert.strictEqual(r.status, 200); assert.ok(r.text.includes('"side":"kuyov"') && r.text.includes('"path":"/taklifnoma.ulugbek"'));
+  r = await req('GET', '/taklifnoma.zarnigor');
+  assert.strictEqual(r.status, 200); assert.ok(r.text.includes('"side":"kelin"'));
+  assert.ok((await req('GET', '/ulugbek')).text.includes('"side":"kuyov"'), 'qisqa havola ham ishlaydi');
+  assert.ok((await req('GET', '/')).text.includes('href="/taklifnoma.zarnigor"'), 'tanlash sahifasi ism havolasini ishlatadi');
+  assert.strictEqual((await req('GET', '/taklifnoma.boshqa')).status, 404);
+  const viaHost = await new Promise((resolve, reject) => {
+    require('http').get({ host: '127.0.0.1', port: PORT, path: '/', headers: { Host: 'zarnigor.misol.uz' } }, res => {
+      let b = ''; res.on('data', c => { b += c; }); res.on('end', () => resolve(b));
+    }).on('error', reject);
+  });
+  assert.ok(viaHost.includes('"side":"kelin"'), 'subdomen bo‘yicha tomon tanlanadi');
 
   for (const f of ['/css/style.css', '/js/app.js', '/js/admin.js', '/images/juftlik.jpg', '/images/kapalak.svg', '/favicon.svg', '/admin']) {
     assert.strictEqual((await fetch(BASE + f)).status, 200, f);
@@ -101,6 +116,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kuyov')).status, 403, 'kelin kaliti kuyov tomoniga kira olmaydi');
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kalitlar')).status, 403);
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).status, 200);
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).data.link, '/taklifnoma.zarnigor');
 
   // ----- Sozlamalar -----
   const base = (await admin(keys.kelin, 'GET', '/kelin')).data.settings;

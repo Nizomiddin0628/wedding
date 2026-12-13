@@ -267,6 +267,28 @@ function dateText(sana) {
   return `${d}-${MON[m - 1]}`;
 }
 
+// ---------- Ismga mos havolalar: /taklifnoma.ulugbek, /taklifnoma.zarnigor ----------
+const RESERVED = new Set(['admin', 'api', 'media', 'musiqa', 'images', 'css', 'js', 'kuyov', 'kelin', 'index', 'tanlash', 'favicon']);
+const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h' };
+function slugify(name) {
+  return String(name || '').toLocaleLowerCase('uz')
+    .replace(/[а-яёўқғҳ]/g, c => CYR[c] ?? '')
+    .replace(/[‘’'ʻʼ`]/g, '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+}
+function slugs() {
+  const out = {};
+  const a = slugify(db.sides.kuyov.settings.kuyov);
+  if (a && !RESERVED.has(a)) out.kuyov = a;
+  let b = slugify(db.sides.kelin.settings.kelin);
+  if (b && b === out.kuyov) b += '-kelin';
+  if (b && !RESERVED.has(b)) out.kelin = b;
+  return out;
+}
+const sideBySlug = x => { const s = slugs(); return SIDES.find(side => s[side] === x) || null; };
+const guestPath = side => { const s = slugs()[side]; return s ? `/taklifnoma.${s}` : `/${side}`; };
+
 function sideInfo(side) {
   const st = db.sides[side].settings;
   const pair = side === 'kelin' ? [st.kelin, st.kuyov] : [st.kuyov, st.kelin];
@@ -286,7 +308,7 @@ function renderSide(req, side) {
   const xarita = st.xarita || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([st.toyxona, st.manzil].filter(Boolean).join(', ')));
   const music = Boolean(musicInfo(side));
   const cfg = {
-    side, sana: validDate(st.sana) ? st.sana : '', soat: st.soat, music,
+    side, path: guestPath(side), sana: validDate(st.sana) ? st.sana : '', soat: st.soat, music,
     nomi: `${pair[0]} va ${pair[1]}ning ${tLow}`, joy: [st.toyxona, st.manzil].filter(Boolean).join(', '),
     title: `${pair[0]} & ${pair[1]} — ${tadbir}`
   };
@@ -295,7 +317,7 @@ function renderSide(req, side) {
     TITLE: `${pair[0]} & ${pair[1]} — ${tadbir} taklifnomasi`,
     OG_TITLE: `${pair[0]} & ${pair[1]} — ${tadbir}`,
     DESC: `Hurmatli mehmon, sizni ${pair[0]} va ${pair[1]}ning ${tLow}ga taklif qilamiz. ${st.toyxona}${when ? ', ' + when : ''}.`,
-    OG_IMAGE: o + media.hero, URL: `${o}/${side}`,
+    OG_IMAGE: o + media.hero, URL: o + guestPath(side),
     N1: pair[0], N2: pair[1], I1: initial(pair[0]), I2: initial(pair[1]),
     TADBIR: tadbir, HERO: media.hero, P1: portraits[0], P2: portraits[1],
     TOYXONA: st.toyxona, MANZIL: st.manzil, XARITA: xarita, LEAD: lead,
@@ -310,7 +332,7 @@ function renderSide(req, side) {
 function renderChooser(req) {
   const cards = SIDES.map(side => {
     const { st, pair, tadbir, when } = sideInfo(side);
-    return `<a class="card" href="/${side}">
+    return `<a class="card" href="${esc(guestPath(side))}">
       <span class="who">${esc(SIDE_NAME[side])}</span>
       <span class="nm">${esc(pair[0])} &amp; ${esc(pair[1])}</span>
       <span class="ev">${esc(tadbir)}</span>
@@ -416,7 +438,7 @@ function adminView(side) {
   const s = db.sides[side];
   const m = s.media;
   return {
-    side, name: SIDE_NAME[side],
+    side, name: SIDE_NAME[side], link: guestPath(side),
     settings: { ...s.settings },
     media: resolvedMedia(side),
     custom: { hero: Boolean(m.hero), kuyov: Boolean(m.kuyov), kelin: Boolean(m.kelin), album: m.album.slice() },
@@ -514,8 +536,19 @@ app.get('/musiqa/:file', (req, res) => {
 
 // ----- Sahifalar -----
 const html = res => res.set('Cache-Control', 'no-cache').type('html');
-app.get('/', (req, res) => html(res).send(renderChooser(req)));
+app.get('/', (req, res) => {
+  // Domen ulansa: ulugbek.domen.uz → kuyov tomoni, zarnigor.domen.uz → kelin tomoni
+  const sub = String(req.hostname || '').split('.')[0];
+  const side = /^\d+$/.test(sub) ? null : (sideBySlug(sub) || (SIDES.includes(sub) ? sub : null));
+  html(res).send(side ? renderSide(req, side) : renderChooser(req));
+});
 app.get('/:side(kuyov|kelin)', (req, res) => html(res).send(renderSide(req, req.params.side)));
+app.get('/:slug', (req, res, next) => {
+  const m = /^(?:taklifnoma[.-])?([a-z0-9-]+)$/.exec(String(req.params.slug).toLowerCase());
+  const side = m && sideBySlug(m[1]);
+  if (!side) return next();
+  html(res).send(renderSide(req, side));
+});
 app.get(['/index.html', '/tanlash.html'], (req, res) => res.redirect(301, '/'));
 app.get(['/admin', '/admin/'], (req, res) => {
   res.set('Cache-Control', 'no-cache').set('X-Robots-Tag', 'noindex').sendFile(path.join(PUBLIC_DIR, 'admin.html'));

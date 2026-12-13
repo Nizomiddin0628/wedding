@@ -6,10 +6,12 @@ Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin r
 
 | Sahifa | Kim uchun |
 |---|---|
-| `/kuyov` | Kuyov tomoni mehmonlari |
-| `/kelin` | Kelin tomoni mehmonlari |
+| `/taklifnoma.ulugbek` (yoki `/kuyov`) | Kuyov tomoni mehmonlari |
+| `/taklifnoma.zarnigor` (yoki `/kelin`) | Kelin tomoni mehmonlari |
 | `/` | Ikkala tomonni tanlash sahifasi |
 | `/admin` | Boshqaruv |
+
+Havoladagi nom boshqaruvdagi ismdan avtomatik olinadi (kuyov tomoni: kuyov ismi, kelin tomoni: kelin ismi). Domen ulansa, `ulugbek.domen.uz` va `zarnigor.domen.uz` ham o‘z tomonini ochadi.
 
 Har bir tomonning **o‘z** to‘yxonasi, manzili, sanasi, vaqti, tadbir nomi, taklif matni, rasmlari (bosh rasm, kuyov, kelin, fotoalbom), musiqasi, mehmonlari ("Albatta boraman"), tilaklari va ko‘rishlar soni bor. Bir tomondagi o‘zgarish ikkinchi tomonga ta'sir qilmaydi. Kelin tomonida ismlar kelin ismidan boshlanadi.
 

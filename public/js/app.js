@@ -438,7 +438,7 @@
 
   // ---------------- Ulashish ----------------
   $('share').addEventListener('click', async () => {
-    const url = location.origin + '/' + SIDE;
+    const url = location.origin + (C.path || '/' + SIDE);
     const text = (C.nomi || 'To‘y') + 'ga taklifnoma';
     if (navigator.share) { try { await navigator.share({ title: document.title, text, url }); } catch (e) {} return; }
     let copied = false;

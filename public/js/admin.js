@@ -89,8 +89,8 @@
 
   function render(v) {
     $('pname').textContent = v.name;
-    $('glink').textContent = location.origin + '/' + v.side;
-    $('gopen').href = '/' + v.side;
+    $('glink').textContent = location.origin + (v.link || '/' + v.side);
+    $('gopen').href = v.link || '/' + v.side;
     $('sr').textContent = String(v.rsvpCount || 0);
     $('sv').textContent = String(v.views || 0);
 
