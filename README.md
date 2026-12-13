@@ -81,11 +81,16 @@ systemctl list-timers taklifnoma-update.timer          # taymer holati
 docker compose -f /opt/taklifnoma/docker-compose.yml logs -f   # jurnal
 ```
 
-### Domen va HTTPS (ixtiyoriy)
+### Domen va HTTPS
 
-1. Domeningizning A yozuvini `185.196.215.179` ga yo‘naltiring.
-2. `/opt/taklifnoma/.env` faylida `APP_BIND=127.0.0.1`, `APP_PORT=3000` va `SITE_URL=https://domeningiz.uz` qiling, keyin `cd /opt/taklifnoma && docker compose up -d` buyrug‘ini bering.
-3. `deploy/nginx.conf` namunasini nginx'ga qo‘shing va `certbot` bilan bepul SSL oling. Buyruqlar fayl ichida yozilgan.
+1. Domen panelida (masalan, ahost.uz → domen → **DNS xosting**) **A** yozuvlarini server IP manziliga yo‘naltiring: `@`, `www` va kerak bo‘lsa tomonlar uchun subdomenlar (kuyov va kelin ismi bilan, masalan `ulugbek`, `zarnigor`).
+2. 5–30 daqiqa kutib, serverda bitta buyruqni bering:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Nizomiddin0628/wedding/main/deploy/domain.sh | bash -s DOMEN SUBDOMEN1 SUBDOMEN2
+   ```
+   Skript DNS'ni tekshiradi, nginx'ni sozlaydi, bepul HTTPS oladi va saytga domenni yozib qo‘yadi. Serverdagi boshqa saytlarga tegmaydi.
+
+Subdomen tomon ismi bilan bir xil bo‘lsa (masalan `ulugbek.domen.uz`), o‘sha tomonning taklifnomasi ochiladi. Asosiy domen tomonni tanlash sahifasini ochadi.
 
 ## Dizaynni o‘zgartirish
 
