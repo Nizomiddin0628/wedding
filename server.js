@@ -304,13 +304,16 @@ const MARHAMAT_VENUES = {
   zomin: { ll: '40.5239401,72.3074326', id: 'ChIJrUFcGwBhvDgR_azOO349sEo' },
   navroz: { ll: '40.5274142,72.3447997', id: 'ChIJdRtHyc1fvDgRCSVQfcAJ-Uc' },
   arana: { ll: '40.5201347,72.340572', id: 'ChIJS75NqWxfvDgR4rPdRxFZfK4' },
-  tantana: { ll: '40.513958,72.3364037', id: 'ChIJZ1zAPgBfvDgRvJwYFaArtcg' }
+  tantana: { ll: '40.513958,72.3364037', id: 'ChIJZ1zAPgBfvDgRvJwYFaArtcg' },
+  // Fayz to‘yxonasi Google'da yo‘q: joyi egasi yuborgan xaritadan olindi
+  // (Mustaqillik ko‘chasidagi UP Education Centre'dan shimoli-g‘arbda, yo‘lning narigi tomonida)
+  fayz: { ll: '40.5007,72.3315' }
 };
 function mapUrl(st) {
   if (st.xarita) return st.xarita;
   const key = slugify(st.toyxona).replace(/-?(toyxonasi|toyxona|tuyxonasi|restorani?|banket.*)$/, '').replace(/-/g, '');
   const v = /marhamat|marxamat/i.test(st.manzil + ' ' + st.toyxona) ? MARHAMAT_VENUES[key] : null;
-  if (v) return `https://www.google.com/maps/search/?api=1&query=${v.ll}&query_place_id=${v.id}`;
+  if (v) return `https://www.google.com/maps/search/?api=1&query=${v.ll}` + (v.id ? `&query_place_id=${v.id}` : '');
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([st.toyxona, st.manzil, 'O‘zbekiston'].filter(Boolean).join(', '));
 }
 

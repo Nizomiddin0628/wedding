@@ -64,6 +64,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   r = await req('GET', '/kelin');
   assert.ok(r.text.includes('Zarnigor <i>&amp;</i><br>Ulug‘bek'), 'kelin tomonida kelin birinchi');
   assert.ok(r.text.includes('Fayz to‘yxonasi'), 'kelin tomoni to‘yxonasi — Fayz');
+  assert.ok(r.text.includes('href="https://www.google.com/maps/search/?api=1&amp;query=40.5007,72.3315"'), 'Fayz to‘yxonasi xaritasi');
   assert.ok(r.text.includes('"side":"kelin"'));
 
   // Ismga mos havolalar
