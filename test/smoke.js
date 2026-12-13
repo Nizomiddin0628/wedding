@@ -58,6 +58,9 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.ok(r.text.includes('"music":true'), 'eski musiqa kuyov tomoniga ko‘chdi');
   assert.ok(r.headers.get('content-security-policy').includes("frame-src 'none'"));
 
+  assert.ok(r.text.includes('query_place_id=ChIJYfygZwBfvDgR6z9dvaUCbFI'), 'xarita Marhamatdagi Yakkasaroy to‘yxonasini ochadi');
+  assert.ok(r.text.includes('بَارَكَ اللهُ لَكَ') && r.text.includes('Termiziy 1091'), 'duo bor');
+
   r = await req('GET', '/kelin');
   assert.ok(r.text.includes('Zarnigor <i>&amp;</i><br>Ulug‘bek'), 'kelin tomonida kelin birinchi');
   assert.ok(r.text.includes('"side":"kelin"'));

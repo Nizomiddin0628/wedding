@@ -192,6 +192,13 @@ button{font:inherit;color:inherit}
 .who{font:400 clamp(24px,6.4vw,28px) "Playfair Display",Georgia,serif;color:#fff;margin:12px 0 0}
 .egalar{font:italic 500 clamp(19px,5.2vw,22px)/1.45 "Cormorant Garamond",Georgia,serif;color:#f1ead6;margin:4px auto 6px;max-width:24em}
 
+/* ---------- Duo ---------- */
+.duo .kick{font-size:12px;letter-spacing:.24em;line-height:1.6}
+.ar{font:400 clamp(28px,8vw,38px)/1.9 "Amiri","Scheherazade New","Traditional Arabic",serif;color:#f7f0dc;margin:18px 0 22px;text-wrap:balance}
+.tr{font:500 clamp(17px,4.6vw,19px)/1.65 "Jost",sans-serif;color:var(--gold2);margin:0 auto;max-width:28em;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:#ffffff0a}
+.mean{font:italic 500 clamp(20px,5.4vw,23px)/1.55 "Cormorant Garamond",Georgia,serif;color:#f1ead6;margin:22px auto 10px;max-width:26em;text-wrap:pretty}
+.src{font:400 14px "Jost";letter-spacing:.06em;color:var(--mute);margin:0}
+
 /* ---------- Fotoalbom ---------- */
 .album .scr{margin-bottom:22px}
 .gal{position:relative;margin:0 calc(-1 * clamp(18px,6vw,32px))}

@@ -289,6 +289,23 @@ function slugs() {
 const sideBySlug = x => { const s = slugs(); return SIDES.find(side => s[side] === x) || null; };
 const guestPath = side => { const s = slugs()[side]; return s ? `/taklifnoma.${s}` : `/${side}`; };
 
+// Marhamat tumanidagi to‘yxonalar: nomi bo‘yicha qidirilsa Google boshqa shahardagi
+// bir xil nomli joyni ochib yuboradi (masalan, Toshkentdagi "Yakka Saroy"), shuning uchun aniq joyini beramiz.
+const MARHAMAT_VENUES = {
+  yakkasaroy: { ll: '40.5033325,72.3420054', id: 'ChIJYfygZwBfvDgR6z9dvaUCbFI' },
+  zomin: { ll: '40.5239401,72.3074326', id: 'ChIJrUFcGwBhvDgR_azOO349sEo' },
+  navroz: { ll: '40.5274142,72.3447997', id: 'ChIJdRtHyc1fvDgRCSVQfcAJ-Uc' },
+  arana: { ll: '40.5201347,72.340572', id: 'ChIJS75NqWxfvDgR4rPdRxFZfK4' },
+  tantana: { ll: '40.513958,72.3364037', id: 'ChIJZ1zAPgBfvDgRvJwYFaArtcg' }
+};
+function mapUrl(st) {
+  if (st.xarita) return st.xarita;
+  const key = slugify(st.toyxona).replace(/-?(toyxonasi|toyxona|tuyxonasi|restorani?|banket.*)$/, '').replace(/-/g, '');
+  const v = /marhamat|marxamat/i.test(st.manzil + ' ' + st.toyxona) ? MARHAMAT_VENUES[key] : null;
+  if (v) return `https://www.google.com/maps/search/?api=1&query=${v.ll}&query_place_id=${v.id}`;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([st.toyxona, st.manzil, 'O‘zbekiston'].filter(Boolean).join(', '));
+}
+
 function sideInfo(side) {
   const st = db.sides[side].settings;
   const pair = side === 'kelin' ? [st.kelin, st.kuyov] : [st.kuyov, st.kelin];
@@ -305,7 +322,7 @@ function renderSide(req, side) {
   const portraits = side === 'kelin' ? [media.kelin, media.kuyov] : [media.kuyov, media.kelin];
   const o = origin(req);
   const lead = st.taklif || `Sizni ${pair[0]} va ${pair[1]}ning ${tLow}ga faxriy mehmon sifatida taklif etamiz. Ushbu qutlug‘ kunda quvonchimizni siz bilan baham ko‘rishni istaymiz!`;
-  const xarita = st.xarita || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([st.toyxona, st.manzil].filter(Boolean).join(', ')));
+  const xarita = mapUrl(st);
   const music = Boolean(musicInfo(side));
   const cfg = {
     side, path: guestPath(side), sana: validDate(st.sana) ? st.sana : '', soat: st.soat, music,
