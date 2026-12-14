@@ -78,7 +78,7 @@ main() {
     say "Sayt manzili sozlanmoqda"
     if grep -q '^SITE_URL=' "$APP_DIR/.env"; then sed -i "s#^SITE_URL=.*#SITE_URL=$SCHEME://$DOMAIN#" "$APP_DIR/.env"
     else echo "SITE_URL=$SCHEME://$DOMAIN" >> "$APP_DIR/.env"; fi
-    (cd "$APP_DIR" && docker compose up -d >/dev/null)
+    (cd "$APP_DIR" && docker compose up -d --force-recreate >/dev/null)
     say "Tekshirilmoqda"
     local i code=000
     for i in $(seq 1 20); do

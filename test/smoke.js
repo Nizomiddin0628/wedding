@@ -81,6 +81,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
     }).on('error', reject);
   });
   assert.ok(viaHost.includes('"side":"kelin"'), 'subdomen bo‘yicha tomon tanlanadi');
+  assert.ok(viaHost.includes('content="http://zarnigor.misol.uz/taklifnoma.zarnigor"'), 'Telegram ko‘rinishi domen manzilini ishlatadi');
 
   for (const f of ['/css/style.css', '/js/app.js', '/js/admin.js', '/images/juftlik.jpg', '/images/kapalak.svg', '/favicon.svg', '/admin']) {
     assert.strictEqual((await fetch(BASE + f)).status, 200, f);

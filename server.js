@@ -267,9 +267,14 @@ function fill(tpl, vals) {
   return tpl.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (m, raw, txt) => (raw ? String(vals[raw] ?? '') : esc(vals[txt])));
 }
 function origin(req) {
+  // Domen orqali ochilgan bo‘lsa — o‘sha domen (Telegram ko‘rinishi ham shu manzilni ko‘rsatadi).
+  // IP orqali ochilgan bo‘lsa — SITE_URL (domen ulangan bo‘lsa, o‘sha).
+  const host = String(req.get('host') || '').toLowerCase();
+  const valid = /^[a-z0-9.:-]+$/.test(host);
+  const isIp = /^[\d.]+(:\d+)?$/.test(host) || host.startsWith('localhost');
+  if (valid && !isIp) return `${req.protocol}://${host}`;
   if (SITE_URL) return SITE_URL;
-  const host = String(req.get('host') || '');
-  return /^[a-z0-9.:-]+$/i.test(host) ? `${req.protocol}://${host}` : '';
+  return valid ? `${req.protocol}://${host}` : '';
 }
 function dateText(sana) {
   if (!validDate(sana)) return '';
