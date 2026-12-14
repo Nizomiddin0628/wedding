@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Taklifnomani domen bilan ochiladigan qiladi: nginx orqali + bepul HTTPS (Let's Encrypt).
+# Taklifnomani domen bilan ochiladigan qiladi: Caddy yoki nginx orqali + bepul HTTPS.
 #
 #   curl -fsSL https://raw.githubusercontent.com/Nizomiddin0628/wedding/main/deploy/domain.sh | bash -s DOMEN [SUBDOMEN ...]
 #
@@ -36,6 +36,63 @@ main() {
   local PORT="${APP_PORT:-3000}"
   curl -fsS --max-time 5 "http://127.0.0.1:${PORT}/api/health" >/dev/null || die "Taklifnoma 127.0.0.1:${PORT} da javob bermayapti."
 
+  # ---- Caddy: domen uchun alohida blok (boshqa saytlarga tegmaydi) ----
+  setup_caddy() {
+    systemctl is-active --quiet caddy 2>/dev/null || die "Caddy systemd xizmati sifatida topilmadi (ehtimol Docker ichida). Natijani yuboring."
+    local CF
+    CF="$(systemctl show -p ExecStart --value caddy 2>/dev/null | grep -o -- '--config [^ ;]*' | awk '{print $2}' | head -1)"
+    CF="${CF:-/etc/caddy/Caddyfile}"
+    [ -f "$CF" ] || die "Caddyfile topilmadi: $CF"
+    command -v caddy >/dev/null 2>&1 || die "caddy buyrug‘i topilmadi."
+    say "Caddy sozlanmoqda: $CF"
+    local BAK="$CF.bak-$(date +%Y%m%d%H%M%S)" TMP
+    cp -a "$CF" "$BAK"; ok "Zaxira nusxa: $BAK"
+    TMP="$(dirname "$CF")/.taklifnoma-$$.Caddyfile"
+    awk -v b="# taklifnoma-begin $DOMAIN" -v e="# taklifnoma-end $DOMAIN" '$0==b{skip=1} !skip{print} $0==e{skip=0}' "$CF" > "$TMP"
+    {
+      echo ""
+      echo "# taklifnoma-begin $DOMAIN"
+      local first=1 n line=""
+      for n in "${OKN[@]}"; do if [ $first = 1 ]; then line="$n"; first=0; else line="$line, $n"; fi; done
+      echo "$line {"
+      echo "	request_body {"
+      echo "		max_size 32MB"
+      echo "	}"
+      echo "	reverse_proxy 127.0.0.1:$PORT"
+      echo "}"
+      echo "# taklifnoma-end $DOMAIN"
+    } >> "$TMP"
+    if ! caddy validate --config "$TMP" --adapter caddyfile > "$TMP.log" 2>&1; then
+      tail -8 "$TMP.log"; rm -f "$TMP" "$TMP.log"
+      die "Caddy sozlamasi tekshiruvdan o‘tmadi — hech narsa o‘zgartirilmadi."
+    fi
+    rm -f "$TMP.log"
+    cat "$TMP" > "$CF"; rm -f "$TMP"
+    systemctl reload caddy
+    ok "Caddy yangilandi. HTTPS sertifikatini Caddy o‘zi oladi."
+  }
+
+  # ---- Yakun: sayt manzili, tekshiruv ----
+  finish() {
+    local SCHEME="$1"
+    say "Sayt manzili sozlanmoqda"
+    if grep -q '^SITE_URL=' "$APP_DIR/.env"; then sed -i "s#^SITE_URL=.*#SITE_URL=$SCHEME://$DOMAIN#" "$APP_DIR/.env"
+    else echo "SITE_URL=$SCHEME://$DOMAIN" >> "$APP_DIR/.env"; fi
+    (cd "$APP_DIR" && docker compose up -d >/dev/null)
+    say "Tekshirilmoqda"
+    local i code=000
+    for i in $(seq 1 20); do
+      code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "$SCHEME://$DOMAIN/api/health" || true)"
+      [ "$code" = 200 ] && break
+      sleep 3
+    done
+    if [ "$code" = 200 ]; then ok "$SCHEME://$DOMAIN ishlayapti"; else warn "$SCHEME://$DOMAIN hali javob bermadi (kod: $code). Sertifikat olinishi 1–2 daqiqa olishi mumkin."; fi
+    printf '\n\033[1;32m✓ Tayyor!\033[0m\n'
+    local n
+    for n in "${OKN[@]}"; do printf '  %s://%s\n' "$SCHEME" "$n"; done
+    printf '  Boshqaruv: %s://%s/admin\n\n' "$SCHEME" "$DOMAIN"
+  }
+
   # ---- 1. DNS ----
   local IP
   IP="$(curl -fsS -4 --max-time 6 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
@@ -59,6 +116,7 @@ main() {
   echo "  80-portda: ${OWNER:-hech narsa yo‘q}"
   case "$OWNER" in
     ""|nginx) ;;
+    caddy) setup_caddy; finish https; return 0;;
     docker-proxy) die "80-portni boshqa Docker konteyner egallagan (docker ps bilan ko‘ring). Uni avtomatik o‘zgartirmayman — natijani yuboring.";;
     *) die "80-portni '$OWNER' dasturi egallagan. Uni avtomatik o‘zgartirmayman — natijani yuboring.";;
   esac
@@ -108,15 +166,7 @@ EOF
     warn "HTTPS olinmadi — sayt hozircha http orqali ishlaydi. Keyinroq skriptni qayta ishga tushiring."
   fi
 
-  # ---- 4. Taklifnoma sozlamasi ----
-  say "Sayt manzili sozlanmoqda"
-  if grep -q '^SITE_URL=' "$APP_DIR/.env"; then sed -i "s#^SITE_URL=.*#SITE_URL=$SCHEME://$DOMAIN#" "$APP_DIR/.env"
-  else echo "SITE_URL=$SCHEME://$DOMAIN" >> "$APP_DIR/.env"; fi
-  (cd "$APP_DIR" && docker compose up -d >/dev/null)
-
-  printf '\n\033[1;32m✓ Tayyor!\033[0m\n'
-  for n in "${OKN[@]}"; do printf '  %s://%s\n' "$SCHEME" "$n"; done
-  printf '  Boshqaruv: %s://%s/admin\n\n' "$SCHEME" "$DOMAIN"
+  finish "$SCHEME"
 }
 
 main "$@"; exit $?

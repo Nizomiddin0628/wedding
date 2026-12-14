@@ -88,7 +88,7 @@ docker compose -f /opt/taklifnoma/docker-compose.yml logs -f   # jurnal
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Nizomiddin0628/wedding/main/deploy/domain.sh | bash -s DOMEN SUBDOMEN1 SUBDOMEN2
    ```
-   Skript DNS'ni tekshiradi, nginx'ni sozlaydi, bepul HTTPS oladi va saytga domenni yozib qo‘yadi. Serverdagi boshqa saytlarga tegmaydi.
+   Skript DNS'ni tekshiradi, serverdagi veb-serverni (Caddy yoki nginx) sozlaydi, bepul HTTPS oladi va saytga domenni yozib qo‘yadi. Serverdagi boshqa saytlarga tegmaydi; Caddy sozlamasining zaxira nusxasini oladi.
 
 Subdomen tomon ismi bilan bir xil bo‘lsa (masalan `ulugbek.domen.uz`), o‘sha tomonning taklifnomasi ochiladi. Asosiy domen tomonni tanlash sahifasini ochadi.
 
