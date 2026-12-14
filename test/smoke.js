@@ -83,6 +83,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
     ['www.misol.uz', '/', 'http://misol.uz/'], ['ulugbek.misol.uz', '/admin', 'http://misol.uz/admin']]) {
     const x = await get(p, host); assert.strictEqual(x.status, 301, host + p); assert.strictEqual(x.loc, to, host + p);
   }
+  assert.strictEqual((await get('/robots.txt', 'ulugbek.misol.uz')).status, 200, 'robots.txt har bir manzilda');
   const viaHost = await get('/kelin', 'misol.uz');
   assert.ok(viaHost.text.includes('"side":"kelin"'));
   assert.ok(viaHost.text.includes('content="http://misol.uz/kelin"'), 'Telegram ko‘rinishi domen manzilini ishlatadi');

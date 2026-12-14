@@ -581,6 +581,7 @@ app.get('/musiqa/:file', (req, res) => {
 
 // ----- Sahifalar -----
 const html = res => res.set('Cache-Control', 'no-cache').type('html');
+app.get('/robots.txt', (req, res) => res.type('text').send('User-agent: *\nDisallow: /admin\nDisallow: /api\n'));
 // Bitta asosiy manzil: www.domen.uz, ulugbek.domen.uz, zarnigor.domen.uz → domen.uz/...
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
