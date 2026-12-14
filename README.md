@@ -6,12 +6,12 @@ Onlayn to‘y taklifnomasi sayti. Tungi osmon uslubida (to‘q ko‘k va oltin r
 
 | Sahifa | Kim uchun |
 |---|---|
-| `/taklifnoma.ulugbek` (yoki `/kuyov`) | Kuyov tomoni mehmonlari |
-| `/taklifnoma.zarnigor` (yoki `/kelin`) | Kelin tomoni mehmonlari |
+| `/kuyov` | Kuyov tomoni mehmonlari |
+| `/kelin` | Kelin tomoni mehmonlari |
 | `/` | Ikkala tomonni tanlash sahifasi |
 | `/admin` | Boshqaruv |
 
-Havoladagi nom boshqaruvdagi ismdan avtomatik olinadi (kuyov tomoni: kuyov ismi, kelin tomoni: kelin ismi). Domen ulansa, `ulugbek.domen.uz` va `zarnigor.domen.uz` ham o‘z tomonini ochadi.
+Masalan: `ulugbek-zarnigor.uz/kuyov` va `ulugbek-zarnigor.uz/kelin`. Eski havolalar (`/taklifnoma.ulugbek`, `ulugbek.domen.uz`, `www.domen.uz`) shu manzillarga avtomatik yo‘naltiriladi.
 
 Har bir tomonning **o‘z** to‘yxonasi, manzili, sanasi, vaqti, tadbir nomi, taklif matni, rasmlari (bosh rasm, kuyov, kelin, fotoalbom), musiqasi, mehmonlari ("Albatta boraman"), tilaklari va ko‘rishlar soni bor. Bir tomondagi o‘zgarish ikkinchi tomonga ta'sir qilmaydi. Kelin tomonida ismlar kelin ismidan boshlanadi.
 
@@ -29,8 +29,8 @@ Uchta havola bor:
 | Havola | Kalit | Nimani boshqaradi |
 |---|---|---|
 | `/admin` | asosiy (`.env` dagi `ADMIN_KEY`) | ikkala tomonni |
-| `/admin/<kuyov ismi>` | kuyov tomoni kaliti | faqat kuyov tomonini |
-| `/admin/<kelin ismi>` | kelin tomoni kaliti | faqat kelin tomonini |
+| `/admin/kuyov` | kuyov tomoni kaliti | faqat kuyov tomonini |
+| `/admin/kelin` | kelin tomoni kaliti | faqat kelin tomonini |
 
 Tomon kalitlarini asosiy kalit bilan kirib, "Tomonlar kalitlari" bo‘limida o‘zingiz yozib o‘rnatasiz. Kalitlarni bu repoga yozmang: repo ochiq.
 
@@ -83,14 +83,14 @@ docker compose -f /opt/taklifnoma/docker-compose.yml logs -f   # jurnal
 
 ### Domen va HTTPS
 
-1. Domen panelida (masalan, ahost.uz → domen → **DNS xosting**) **A** yozuvlarini server IP manziliga yo‘naltiring: `@`, `www` va kerak bo‘lsa tomonlar uchun subdomenlar (kuyov va kelin ismi bilan, masalan `ulugbek`, `zarnigor`).
+1. Domen panelida (masalan, ahost.uz → domen → **DNS xosting**) **A** yozuvlarini server IP manziliga yo‘naltiring: `@` va `www`.
 2. 5–30 daqiqa kutib, serverda bitta buyruqni bering:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Nizomiddin0628/wedding/main/deploy/domain.sh | bash -s DOMEN SUBDOMEN1 SUBDOMEN2
    ```
    Skript DNS'ni tekshiradi, serverdagi veb-serverni (Caddy yoki nginx) sozlaydi, bepul HTTPS oladi va saytga domenni yozib qo‘yadi. Serverdagi boshqa saytlarga tegmaydi; Caddy sozlamasining zaxira nusxasini oladi.
 
-Subdomen tomon ismi bilan bir xil bo‘lsa (masalan `ulugbek.domen.uz`), o‘sha tomonning taklifnomasi ochiladi. Asosiy domen tomonni tanlash sahifasini ochadi.
+Asosiy domen tomonni tanlash sahifasini ochadi; tomonlar — `domen.uz/kuyov` va `domen.uz/kelin`.
 
 ## Dizaynni o‘zgartirish
 

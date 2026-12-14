@@ -49,7 +49,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   // ----- Sahifalar -----
   let r = await req('GET', '/');
   assert.strictEqual(r.status, 200);
-  assert.ok(r.text.includes('href="/taklifnoma.ulugbek"') && r.text.includes('href="/taklifnoma.zarnigor"'), 'tanlash sahifasida ikkala tomon bor');
+  assert.ok(r.text.includes('href="/kuyov"') && r.text.includes('href="/kelin"'), 'tanlash sahifasida ikkala tomon bor');
 
   r = await req('GET', '/kuyov');
   assert.strictEqual(r.status, 200);
@@ -67,21 +67,26 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.ok(r.text.includes('href="https://www.google.com/maps/search/?api=1&amp;query=40.5007,72.3315"'), 'Fayz to‘yxonasi xaritasi');
   assert.ok(r.text.includes('"side":"kelin"'));
 
-  // Ismga mos havolalar
-  r = await req('GET', '/taklifnoma.ulugbek');
-  assert.strictEqual(r.status, 200); assert.ok(r.text.includes('"side":"kuyov"') && r.text.includes('"path":"/taklifnoma.ulugbek"'));
-  r = await req('GET', '/taklifnoma.zarnigor');
-  assert.strictEqual(r.status, 200); assert.ok(r.text.includes('"side":"kelin"'));
-  assert.ok((await req('GET', '/ulugbek')).text.includes('"side":"kuyov"'), 'qisqa havola ham ishlaydi');
-  assert.ok((await req('GET', '/')).text.includes('href="/taklifnoma.zarnigor"'), 'tanlash sahifasi ism havolasini ishlatadi');
-  assert.strictEqual((await req('GET', '/taklifnoma.boshqa')).status, 404);
-  const viaHost = await new Promise((resolve, reject) => {
-    require('http').get({ host: '127.0.0.1', port: PORT, path: '/', headers: { Host: 'zarnigor.misol.uz' } }, res => {
-      let b = ''; res.on('data', c => { b += c; }); res.on('end', () => resolve(b));
+  // Havolalar: /kuyov, /kelin; eski havolalar shu yerga yo‘naltiriladi
+  assert.ok((await req('GET', '/kuyov')).text.includes('"path":"/kuyov"'));
+  const get = (p, host) => new Promise((resolve, reject) => {
+    require('http').get({ host: '127.0.0.1', port: PORT, path: p, headers: host ? { Host: host } : {} }, res => {
+      let b = ''; res.on('data', c => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, loc: res.headers.location, text: b }));
     }).on('error', reject);
   });
-  assert.ok(viaHost.includes('"side":"kelin"'), 'subdomen bo‘yicha tomon tanlanadi');
-  assert.ok(viaHost.includes('content="http://zarnigor.misol.uz/taklifnoma.zarnigor"'), 'Telegram ko‘rinishi domen manzilini ishlatadi');
+  for (const [p, to] of [['/taklifnoma.ulugbek', '/kuyov'], ['/taklifnoma.zarnigor', '/kelin'], ['/ulugbek', '/kuyov'], ['/zarnigor', '/kelin']]) {
+    const x = await get(p); assert.strictEqual(x.status, 301, p); assert.strictEqual(x.loc, to, p);
+  }
+  assert.strictEqual((await req('GET', '/taklifnoma.boshqa')).status, 404);
+  for (const [host, p, to] of [
+    ['zarnigor.misol.uz', '/', 'http://misol.uz/kelin'], ['ulugbek.misol.uz', '/', 'http://misol.uz/kuyov'],
+    ['www.misol.uz', '/', 'http://misol.uz/'], ['ulugbek.misol.uz', '/admin', 'http://misol.uz/admin']]) {
+    const x = await get(p, host); assert.strictEqual(x.status, 301, host + p); assert.strictEqual(x.loc, to, host + p);
+  }
+  const viaHost = await get('/kelin', 'misol.uz');
+  assert.ok(viaHost.text.includes('"side":"kelin"'));
+  assert.ok(viaHost.text.includes('content="http://misol.uz/kelin"'), 'Telegram ko‘rinishi domen manzilini ishlatadi');
+  assert.ok((await get('/', 'misol.uz')).text.includes('href="/kelin"'), 'asosiy domenda tanlash sahifasi');
 
   for (const f of ['/css/style.css', '/js/app.js', '/js/admin.js', '/images/juftlik.jpg', '/images/kapalak.svg', '/favicon.svg', '/admin']) {
     assert.strictEqual((await fetch(BASE + f)).status, 200, f);
@@ -124,7 +129,9 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.deepStrictEqual((await admin('test-kuyov-1', 'GET', '/whoami')).data, { role: 'kuyov', sides: ['kuyov'] });
   assert.deepStrictEqual((await admin('Test-Kuyov-1', 'GET', '/whoami')).data, { role: 'kuyov', sides: ['kuyov'] }, 'katta harf bilan ham ishlaydi');
   assert.strictEqual((await admin(SUPER, 'POST', '/kalitlar/kelin', { key: 'TEST-KUYOV-1' })).status, 400, 'katta-kichik harf farq qilmasa ham band');
-  assert.deepStrictEqual((await admin(SUPER, 'GET', '/havolalar')).data, { kuyov: '/admin/ulugbek', kelin: '/admin/zarnigor' });
+  assert.deepStrictEqual((await admin(SUPER, 'GET', '/havolalar')).data, { kuyov: '/admin/kuyov', kelin: '/admin/kelin' });
+  r = await req('GET', '/admin/kuyov'); assert.strictEqual(r.status, 200); assert.ok(r.text.includes('data-side="kuyov"'));
+  r = await req('GET', '/admin/kelin'); assert.ok(r.text.includes('data-side="kelin"'));
   r = await req('GET', '/admin/ulugbek'); assert.strictEqual(r.status, 200); assert.ok(r.text.includes('data-side="kuyov"'));
   r = await req('GET', '/admin/zarnigor'); assert.ok(r.text.includes('data-side="kelin"'));
   assert.ok((await req('GET', '/admin')).text.includes('data-side=""'));
@@ -140,7 +147,7 @@ const admin = (key, method, p, body, extra) => req(method, '/api/admin' + p, bod
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kuyov')).status, 403, 'kelin kaliti kuyov tomoniga kira olmaydi');
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kalitlar')).status, 403);
   assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).status, 200);
-  assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).data.link, '/taklifnoma.zarnigor');
+  assert.strictEqual((await admin(keys.kelin, 'GET', '/kelin')).data.link, '/kelin');
 
   // ----- Sozlamalar -----
   const base = (await admin(keys.kelin, 'GET', '/kelin')).data.settings;

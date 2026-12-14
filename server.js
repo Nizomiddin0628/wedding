@@ -282,7 +282,7 @@ function dateText(sana) {
   return `${d}-${MON[m - 1]}`;
 }
 
-// ---------- Ismga mos havolalar: /taklifnoma.ulugbek, /taklifnoma.zarnigor ----------
+// ---------- Havolalar: domen.uz/kuyov, domen.uz/kelin (eski ism havolalari shu yerga yo‘naltiriladi) ----------
 const RESERVED = new Set(['admin', 'api', 'media', 'musiqa', 'images', 'css', 'js', 'kuyov', 'kelin', 'index', 'tanlash', 'favicon']);
 const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h' };
 function slugify(name) {
@@ -302,7 +302,7 @@ function slugs() {
   return out;
 }
 const sideBySlug = x => { const s = slugs(); return SIDES.find(side => s[side] === x) || null; };
-const guestPath = side => { const s = slugs()[side]; return s ? `/taklifnoma.${s}` : `/${side}`; };
+const guestPath = side => `/${side}`;
 
 // Marhamat tumanidagi to‘yxonalar: nomi bo‘yicha qidirilsa Google boshqa shahardagi
 // bir xil nomli joyni ochib yuboradi (masalan, Toshkentdagi "Yakka Saroy"), shuning uchun aniq joyini beramiz.
@@ -476,8 +476,7 @@ app.post('/api/admin/kalitlar/:side', requireSuper, async (req, res) => {
   res.json({ ...db.keys });
 });
 app.get('/api/admin/havolalar', requireSuper, (req, res) => {
-  const s = slugs();
-  res.json(Object.fromEntries(SIDES.map(side => [side, '/admin/' + (s[side] || side)])));
+  res.json(Object.fromEntries(SIDES.map(side => [side, '/admin/' + side])));
 });
 
 function adminView(side) {
@@ -582,21 +581,30 @@ app.get('/musiqa/:file', (req, res) => {
 
 // ----- Sahifalar -----
 const html = res => res.set('Cache-Control', 'no-cache').type('html');
-app.get('/', (req, res) => {
-  // Domen ulansa: ulugbek.domen.uz → kuyov tomoni, zarnigor.domen.uz → kelin tomoni
-  const sub = String(req.hostname || '').split('.')[0];
-  const side = /^\d+$/.test(sub) ? null : (sideBySlug(sub) || (SIDES.includes(sub) ? sub : null));
-  html(res).send(side ? renderSide(req, side) : renderChooser(req));
+// Bitta asosiy manzil: www.domen.uz, ulugbek.domen.uz, zarnigor.domen.uz → domen.uz/...
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const host = String(req.hostname || '').toLowerCase();
+  const labels = host.split('.');
+  if (labels.length < 3 || /^[\d.]+$/.test(host)) return next();
+  const sub = labels[0];
+  const side = SIDES.includes(sub) ? sub : sideBySlug(sub);
+  if (sub !== 'www' && !side) return next();
+  const port = (String(req.get('host') || '').match(/:\d+$/) || [''])[0];
+  const to = req.path === '/' && side ? '/' + side : req.originalUrl;
+  res.redirect(301, `${req.protocol}://${labels.slice(1).join('.')}${port}${to}`);
 });
+app.get('/', (req, res) => html(res).send(renderChooser(req)));
 app.get('/:side(kuyov|kelin)', (req, res) => html(res).send(renderSide(req, req.params.side)));
+// Eski havolalar: /taklifnoma.ulugbek, /ulugbek → /kuyov
 app.get('/:slug', (req, res, next) => {
   const m = /^(?:taklifnoma[.-])?([a-z0-9-]+)$/.exec(String(req.params.slug).toLowerCase());
   const side = m && sideBySlug(m[1]);
   if (!side) return next();
-  html(res).send(renderSide(req, side));
+  res.redirect(301, '/' + side);
 });
 app.get(['/index.html', '/tanlash.html'], (req, res) => res.redirect(301, '/'));
-// Boshqaruv: /admin (asosiy), /admin/ulugbek (kuyov tomoni), /admin/zarnigor (kelin tomoni)
+// Boshqaruv: /admin (asosiy), /admin/kuyov, /admin/kelin (eski /admin/ulugbek ham ishlaydi)
 const sendAdmin = (res, side) => html(res).set('X-Robots-Tag', 'noindex').send(fill(TPL_ADMIN, { SIDE: side || '' }));
 app.get(['/admin', '/admin/'], (req, res) => sendAdmin(res, ''));
 app.get('/admin/:slug', (req, res, next) => {

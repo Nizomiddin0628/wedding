@@ -6,9 +6,10 @@
 # Masalan:
 #   ... | bash -s ulugbek-zarnigor.uz ulugbek zarnigor
 # Natija:
-#   https://ulugbek-zarnigor.uz           — tomonni tanlash sahifasi
-#   https://ulugbek.ulugbek-zarnigor.uz   — kuyov tomoni (subdomen kuyov ismi bilan bir xil bo‘lsa)
-#   https://zarnigor.ulugbek-zarnigor.uz  — kelin tomoni
+#   https://ulugbek-zarnigor.uz        — tomonni tanlash sahifasi
+#   https://ulugbek-zarnigor.uz/kuyov  — kuyov tomoni
+#   https://ulugbek-zarnigor.uz/kelin  — kelin tomoni
+#   (www va qo‘shimcha subdomenlar asosiy domenga yo‘naltiriladi)
 #
 # Avval domen DNS'ida shu nomlar uchun A yozuvi server IP manziliga qo‘yilgan bo‘lishi kerak.
 # Qayta ishga tushirsa ham bo‘ladi. Serverdagi boshqa saytlarga tegmaydi.
@@ -88,9 +89,10 @@ main() {
     done
     if [ "$code" = 200 ]; then ok "$SCHEME://$DOMAIN ishlayapti"; else warn "$SCHEME://$DOMAIN hali javob bermadi (kod: $code). Sertifikat olinishi 1–2 daqiqa olishi mumkin."; fi
     printf '\n\033[1;32m✓ Tayyor!\033[0m\n'
-    local n
-    for n in "${OKN[@]}"; do printf '  %s://%s\n' "$SCHEME" "$n"; done
-    printf '  Boshqaruv: %s://%s/admin\n\n' "$SCHEME" "$DOMAIN"
+    printf '  Asosiy:      %s://%s\n' "$SCHEME" "$DOMAIN"
+    printf '  Kuyov tomoni: %s://%s/kuyov\n' "$SCHEME" "$DOMAIN"
+    printf '  Kelin tomoni: %s://%s/kelin\n' "$SCHEME" "$DOMAIN"
+    printf '  Boshqaruv:   %s://%s/admin\n\n' "$SCHEME" "$DOMAIN"
   }
 
   # ---- 1. DNS ----
